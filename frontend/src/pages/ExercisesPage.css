@@ -1,0 +1,19 @@
+.exercise-filters { margin-bottom: var(--space-5); }
+
+.chip {
+  padding: var(--space-2) var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  min-height: 40px;
+}
+.chip:hover { background: var(--surface-hover); }
+.chip--on { background: var(--accent-subtle); border-color: var(--accent); color: var(--accent-text); font-weight: 650; }
+
+.exercise { text-align: left; cursor: pointer; display: flex; flex-direction: column; }
+.exercise:hover { border-color: var(--border-strong); }
+.exercise__title { font-size: var(--text-lg); margin-bottom: var(--space-2); }
+.exercise__summary { font-size: var(--text-sm); flex: 1; }
+.exercise__meta { margin-top: var(--space-4); }

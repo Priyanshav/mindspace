@@ -1,0 +1,27 @@
+.library__player { margin-bottom: var(--space-6); border-color: var(--accent); }
+.library__media { width: 100%; border-radius: var(--radius-md); }
+video.library__media { background: #000; max-height: 60vh; }
+.library__filters { margin-bottom: var(--space-5); }
+.library__item { display: flex; flex-direction: column; }
+.library__title { font-size: var(--text-lg); margin-bottom: var(--space-2); }
+.library__description { font-size: var(--text-sm); flex: 1; }
+.library__tags { gap: var(--space-1); margin: var(--space-3) 0; }
+.library__tag {
+  font-size: var(--text-xs);
+  color: var(--text-subtle);
+  background: var(--surface-sunken);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+}
+.library__actions { margin-top: var(--space-3); }
+.library__favourite {
+  background: transparent;
+  border: none;
+  font-size: var(--text-xl);
+  color: var(--text-subtle);
+  cursor: pointer;
+  width: 44px; height: 44px;
+  border-radius: var(--radius-md);
+}
+.library__favourite:hover { background: var(--surface-hover); }
+.library__favourite--on { color: var(--warning); }

@@ -1,0 +1,39 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    /* "node" is here because vite.config.ts imports `node:path` and reads
+       `__dirname` and `process.env`. That worked for a while without being
+       declared, because @types/node happened to be installed as somebody
+       else's transitive dependency. Regenerating package-lock.json removed it
+       and `npm run build` started failing - which is the Docker image build
+       and the CI frontend job, not just a local inconvenience.
+
+       Stating the requirement here and in devDependencies means it is pinned
+       by the lock file instead of arriving by luck. See docs/BUGS_FOUND.md #47. */
+    "types": ["vite/client", "node"],
+
+    /* Every one of these is on deliberately. The point of TypeScript here is
+       to catch a mistake before a user in a bad state hits it, so the strict
+       flags are not negotiable. */
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": false,
+
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+
+    "baseUrl": ".",
+    "paths": { "@/*": ["src/*"] }
+  },
+  "include": ["src", "vite.config.ts"]
+}

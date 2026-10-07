@@ -1,0 +1,27 @@
+# Secrets. .env.example is the committed template; .env is yours and stays out.
+.env
+.env.*
+!.env.example
+
+# Build output
+backend/target/
+frontend/dist/
+frontend/node_modules/
+
+# Locally stored uploads, when object storage is not configured
+backend/local-uploads/
+local-uploads/
+
+# Logs and scratch files
+*.log
+/shots/
+
+# Editors and operating systems
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Intermediate files from the type generator
+scripts/build/

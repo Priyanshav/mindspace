@@ -1,0 +1,67 @@
+# Production.
+#
+# Note what is NOT here: no default for any secret. Every one is a bare ${VAR},
+# so a missing environment variable stops the deploy instead of starting the
+# app with a placeholder key.
+spring:
+  flyway:
+    # Demo data is absent from this list, so seeded test accounts cannot exist
+    # in production even if someone sets the wrong profile by accident.
+    locations: classpath:db/migration
+  jpa:
+    show-sql: false
+
+mindspace:
+  frontend-base-url: ${FRONTEND_BASE_URL}
+
+  security:
+    jwt-secret: ${JWT_SECRET}
+    field-encryption-key: ${FIELD_ENCRYPTION_KEY}
+    allowed-origins: ${ALLOWED_ORIGINS}
+
+  mail:
+    provider: ${MAIL_PROVIDER}
+
+  # Bare ${VAR} with no fallback, so a missing bucket variable is a failed
+  # deploy. MediaStorageConfiguration also refuses to start under this profile
+  # without them, which covers the case of somebody adding a default here
+  # later.
+  storage:
+    s3:
+      endpoint: ${STORAGE_S3_ENDPOINT}
+      region: ${STORAGE_S3_REGION:auto}
+      access-key: ${STORAGE_S3_ACCESS_KEY}
+      secret-key: ${STORAGE_S3_SECRET_KEY}
+      bucket: ${STORAGE_S3_BUCKET}
+    public-base-url: ${STORAGE_PUBLIC_BASE_URL}
+
+  stripe:
+    secret-key: ${STRIPE_SECRET_KEY}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET}
+
+  # The chatbot is the one integration allowed to be absent in production. With
+  # no key it falls back to the offline mock, which answers honestly that it is
+  # a stand-in. That is a degraded feature; the alternative - refusing to boot -
+  # would take down mood tracking, appointments and the crisis page along with
+  # it, and none of those need a language model.
+  ai:
+    api-key: ${AI_API_KEY:}
+
+  # Real clinical sessions need a self-hosted Jitsi with JWT auth. See
+  # JitsiVideoCallProvider and the launch checklist.
+  video:
+    jitsi-base-url: ${JITSI_BASE_URL}
+
+# API documentation is turned off in production. It is a precise, machine
+# readable map of every endpoint and parameter, which is more useful to someone
+# probing the API than to anyone else.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    root: WARN
+    com.mindspace: INFO

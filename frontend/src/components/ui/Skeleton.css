@@ -1,0 +1,78 @@
+/* The shimmer.
+
+   A moving highlight rather than a pulsing opacity, because a pulse at the
+   wrong frequency is genuinely unpleasant to sit next to, and this app is
+   used by people who are already on edge. 1.4s is slow enough to read as
+   "working" rather than "flashing".
+
+   The reduced-motion rule in themes.css zeroes this, leaving a plain grey
+   block - which is the correct fallback. */
+.skeleton {
+  display: block;
+  background: linear-gradient(
+    90deg,
+    var(--skeleton-base) 0%,
+    var(--skeleton-shine) 50%,
+    var(--skeleton-base) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.skeleton--sm { border-radius: var(--radius-sm); }
+.skeleton--md { border-radius: var(--radius-md); }
+.skeleton--full { border-radius: var(--radius-full); }
+
+@keyframes skeleton-shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.skeleton-group { display: block; }
+
+.skeleton-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* 16:9 using padding-top, so the box has height before the image loads.
+   This is the trick that keeps the grid from reflowing. */
+.skeleton--thumb {
+  padding-top: 56.25%;
+  border-radius: 0;
+}
+
+.skeleton-mood {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--space-3);
+  height: 200px;
+  align-items: end;
+}
+
+.skeleton-mood__col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.skeleton-mood__col > .skeleton:first-child {
+  align-self: stretch;
+}
+
+.skeleton-table {
+  display: flex;
+  flex-direction: column;
+}
+
+.skeleton-table__row {
+  display: grid;
+  grid-template-columns: 2fr repeat(auto-fit, minmax(80px, 1fr));
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--border);
+}

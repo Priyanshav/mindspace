@@ -1,0 +1,109 @@
+.auth {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  padding: var(--space-8) var(--space-4);
+  background: var(--bg);
+}
+
+.auth__card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  padding: var(--space-8);
+}
+
+.auth__card--wide { max-width: 520px; }
+
+.auth__brand {
+  display: inline-block;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+  margin-bottom: var(--space-5);
+}
+
+.auth__title { font-size: var(--text-3xl); margin-bottom: var(--space-2); }
+.auth__lede { margin-bottom: var(--space-6); font-size: var(--text-sm); }
+
+/* Checkbox rows: the box stays top-aligned with the first line of a label
+   that wraps onto three lines, which several of these do. */
+.auth__checkbox,
+.auth__remember {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  line-height: 1.5;
+}
+
+.auth__checkbox input,
+.auth__remember input {
+  /* 18px, and a top margin to sit on the text baseline rather than above it. */
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+
+.auth__consents {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  background: var(--surface-sunken);
+}
+
+.auth__consents legend { padding: 0 var(--space-2); }
+
+.auth__links {
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.auth__support { font-size: var(--text-sm); color: var(--text-muted); }
+
+/* A button that reads as a link, for "try a different address". A real button
+   because it performs an action rather than navigating - an <a href="#"> here
+   would be announced as a link to nowhere. */
+.auth__inline-button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent-text);
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: inherit;
+}
+
+/* The brand and the theme switcher share one row. Added when the switcher
+   moved out of Settings: sign-in is a screen somebody has to get through
+   before they can reach Settings, so the control has to exist here too. */
+.auth__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+/* The brand had its own bottom margin when it was alone in the flow; inside a
+   flex row that margin just pushes the switcher off-centre. */
+.auth__top .auth__brand {
+  margin-bottom: 0;
+}

@@ -1,0 +1,91 @@
+.booking__days {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-5);
+  border-bottom: 1px solid var(--border);
+  /* Snap so a swipe lands on a day rather than between two. */
+  scroll-snap-type: x mandatory;
+}
+
+.booking__day {
+  scroll-snap-align: start;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 58px;
+  padding: var(--space-3) var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.booking__day:hover { background: var(--surface-hover); }
+
+.booking__day--active {
+  border-color: var(--accent);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+/* Dimmed and struck through, plus a screen-reader note. Never opacity alone -
+   a faint day is invisible in the high-contrast theme. */
+.booking__day--full { opacity: 0.5; }
+.booking__day--full .booking__day-date { text-decoration: line-through; }
+
+.booking__day-label { font-size: var(--text-xs); color: var(--text-muted); }
+.booking__day--active .booking__day-label { color: inherit; }
+.booking__day-date { font-size: var(--text-lg); font-weight: 650; }
+
+.booking__date-heading {
+  font-size: var(--text-base);
+  margin-bottom: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.booking__zone { font-size: var(--text-xs); color: var(--text-subtle); font-weight: 400; }
+
+.booking__slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: var(--space-2);
+}
+
+.booking__slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-3) var(--space-2);
+  min-height: 56px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.booking__slot:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--accent); }
+
+.booking__slot--selected {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+  font-weight: 700;
+}
+
+.booking__slot--taken {
+  opacity: 0.4;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+
+.booking__slot-time { font-size: var(--text-sm); font-weight: 600; }
+.booking__slot-their-time { font-size: 10px; color: var(--text-subtle); }
+.booking__slot--selected .booking__slot-their-time { color: inherit; opacity: 0.85; }

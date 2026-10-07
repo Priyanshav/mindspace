@@ -1,0 +1,203 @@
+.mood-graph {
+  margin: 0;
+}
+
+.mood-graph__chart {
+  position: relative;
+  /* Set from the component, so this and the label offset below cannot
+     drift apart. */
+  padding-left: var(--scale-label-width);
+}
+
+/* ---- Gridlines --------------------------------------------------------
+
+   Absolutely positioned behind the bars, one per score. The labels sit in
+   the padding reserved above, so they never overlap a bar. */
+
+.mood-graph__grid {
+  position: absolute;
+  /*
+   * Starts AFTER the scale labels and stops ABOVE the day labels.
+   *
+   * The left value matters more than it looks. An absolutely positioned
+   * child resolves against its container's padding box, so `left: 0` here
+   * put the gridlines at the chart's outer edge rather than after the
+   * padding reserved for the scale. Every label then hung 76px further
+   * left than intended, outside the card, and the longest one - "Very
+   * low" - was clipped.
+   */
+  inset: 0 0 var(--day-label-height) var(--scale-label-width);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.mood-graph__gridline {
+  position: relative;
+  border-top: 1px dashed var(--border);
+}
+
+.mood-graph__gridlabel {
+  position: absolute;
+  /* Back into the padding the chart reserved, less a small gutter so the
+     text does not touch the first gridline. */
+  left: calc(-1 * var(--scale-label-width));
+  top: -0.7em;
+  width: calc(var(--scale-label-width) - 8px);
+  text-align: right;
+  font-size: var(--text-xs);
+  color: var(--text-subtle);
+}
+
+/* ---- Columns ---------------------------------------------------------- */
+
+.mood-graph__columns {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--space-2);
+  align-items: end;
+  position: relative;
+}
+
+.mood-graph__column {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.mood-graph__bar-area {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  flex: 1;
+}
+
+/* ---- A logged day ----------------------------------------------------- */
+
+.mood-graph__bar {
+  position: relative;
+  width: 100%;
+  max-width: 52px;
+  border: none;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  cursor: pointer;
+  padding: var(--space-2) 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+
+  /* Grows upward rather than out from its centre. Without this the bar
+     expands in both directions and looks like it is inflating. */
+  transform-origin: bottom center;
+}
+
+.mood-graph__bar:hover {
+  filter: brightness(1.06);
+}
+
+.mood-graph__emoji {
+  font-size: var(--text-lg);
+  line-height: 1;
+  /* A pale halo, so the emoji stays legible on both the light and the dark
+     ends of the mood ramp. */
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.5);
+}
+
+.mood-graph__note-dot {
+  position: absolute;
+  bottom: var(--space-2);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--surface);
+  opacity: 0.85;
+}
+
+/* ---- A day with no check-in ------------------------------------------
+
+   Dashed, grey, and short. The three things it must NOT look like are a
+   zero-height bar, a full-height bar, and an error. */
+
+.mood-graph__empty {
+  width: 100%;
+  max-width: 52px;
+  border: 1px dashed var(--border-strong);
+  border-bottom: none;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 4px,
+    var(--surface-sunken) 4px,
+    var(--surface-sunken) 8px
+  );
+}
+
+/* A day still to come this week gets no hatching at all - it has not been
+   missed, it simply has not happened. */
+.mood-graph__column--future .mood-graph__empty {
+  background: none;
+  border-color: var(--border);
+  opacity: 0.5;
+}
+
+/* ---- Day labels ------------------------------------------------------- */
+
+.mood-graph__day {
+  height: var(--day-label-height);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.mood-graph__day-label {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.mood-graph__column--today .mood-graph__day-label {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.mood-graph__today-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.mood-graph__column--selected .mood-graph__bar {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.mood-graph__caption {
+  margin-top: var(--space-4);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* ---- Narrow screens --------------------------------------------------
+
+   The gridline labels are the first thing to go: at this width they take a
+   third of the available space, and the emoji plus the day label already
+   carry the meaning. */
+@media (max-width: 560px) {
+  .mood-graph__chart {
+    padding-left: 0;
+  }
+  .mood-graph__gridlabel {
+    display: none;
+  }
+  .mood-graph__emoji {
+    font-size: var(--text-base);
+  }
+}

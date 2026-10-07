@@ -1,0 +1,148 @@
+/* Every colour here is a var() from themes.css. A hardcoded value in the
+   theme switcher itself would be a particularly silly bug. */
+
+.theme-switcher {
+  position: relative;
+  display: inline-flex;
+}
+
+.theme-switcher__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-out),
+              border-color var(--motion-fast) var(--ease-out);
+}
+
+.theme-switcher__trigger:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+/* A visible focus ring, not `outline: none`. Keyboard users need to see where
+   they are, and this control is one a keyboard user is likely to want. */
+.theme-switcher__trigger:focus-visible,
+.theme-switcher__option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Two half-circles: the theme's background and its accent. Enough to
+   recognise a palette without rendering a whole preview. */
+.theme-switcher__swatch {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+}
+
+.theme-switcher__swatch > span {
+  display: block;
+  width: 50%;
+  height: 100%;
+}
+
+.theme-switcher__label {
+  white-space: nowrap;
+}
+
+.theme-switcher__menu {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 50;
+  width: 20rem;
+  max-width: calc(100vw - var(--space-8));
+  padding: var(--space-2);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.theme-switcher__heading {
+  margin: var(--space-2) var(--space-3) var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.theme-switcher__option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.theme-switcher__option:hover {
+  background: var(--surface-hover);
+}
+
+.theme-switcher__option--on {
+  background: var(--accent-subtle);
+}
+
+.theme-switcher__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.theme-switcher__name {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.theme-switcher__desc {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.theme-switcher__tick {
+  flex: 0 0 auto;
+  width: 1rem;
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.theme-switcher__footnote {
+  margin: var(--space-2) var(--space-3) var(--space-1);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--text-subtle);
+}
+
+/* On a phone the header is tight, so the word goes and the swatch stays. The
+   control itself is never removed - hiding a theme picker on small screens
+   would take the accessibility theme away from the people most likely to be
+   on a phone. */
+@media (max-width: 640px) {
+  .theme-switcher__label {
+    display: none;
+  }
+}

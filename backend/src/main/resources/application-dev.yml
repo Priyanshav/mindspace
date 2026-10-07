@@ -1,0 +1,35 @@
+# Local development.
+#
+# The secrets below are deliberately weak, obviously fake, and committed on
+# purpose so that a new developer can run the stack with one command. They are
+# only ever loaded by this profile, and the production profile has no defaults
+# at all, so these cannot leak into a real deployment.
+spring:
+  flyway:
+    # The demo location is added ONLY here. This is what creates the test
+    # accounts described in TEST_USERS.md.
+    locations: classpath:db/migration,classpath:db/demo
+  jpa:
+    show-sql: false
+
+mindspace:
+  security:
+    jwt-secret: dev-only-insecure-secret-change-me-32ch
+    field-encryption-key: ZGV2LW9ubHktaW5zZWN1cmUta2V5LTMyLWJ5dGVzISE=
+    # 127.0.0.1 is listed as well as localhost because they are different
+    # origins to a browser even though they are the same machine. Without
+    # both, opening the app at http://127.0.0.1:5173 fails every request
+    # with a CORS error and the page looks broken for no visible reason.
+    #
+    # DEV PROFILE ONLY. Production reads ALLOWED_ORIGINS and gets no
+    # loopback origin of any kind.
+    allowed-origins: http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:3000
+  # Storage, AI and payments are all left unset, which selects the offline
+  # implementations: files on local disk, canned chatbot replies, and mock
+  # payments. That is what makes "clone and run" work with no accounts
+  # anywhere. Each one logs a WARN at startup saying so, so nobody is confused
+  # about why replies are canned or why no money arrived.
+
+logging:
+  level:
+    com.mindspace: DEBUG

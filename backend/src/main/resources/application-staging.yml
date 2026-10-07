@@ -1,0 +1,86 @@
+# Staging.
+#
+# THIS FILE EXISTS BECAUSE TWO OTHER FILES ALREADY CLAIMED IT DID.
+#
+# application.yml says demo accounts are seeded "by the dev and staging
+# profiles only", and SecurityConfig says API documentation is exposed in "dev
+# and staging only". Both were true statements about a profile that had no
+# configuration file. Setting SPRING_PROFILES_ACTIVE=staging therefore loaded
+# only application.yml, which meant: no demo accounts (so nothing to sign in
+# as) and Swagger UI EXPOSED, because the springdoc shutdown lives in
+# application-prod.yml. A staging environment somebody believed was configured
+# would have been serving a complete machine-readable map of the API.
+#
+# So this profile is now real, and it is deliberately "production with the door
+# left open a crack":
+#
+#   - real secrets, with no defaults, exactly like production
+#   - real object storage and real payments if configured
+#   - demo accounts seeded, so there is something to click on
+#   - API documentation exposed, so the API can be explored
+#
+# WHICH MEANS: a staging deployment is as exposed as its data is real. Do not
+# point it at production's database, and do not let real users sign up on it.
+spring:
+  flyway:
+    # Demo accounts, as in dev. This is the only meaningful difference from
+    # production, and it is the reason staging is useful: you can sign in as
+    # each role without creating four accounts by hand.
+    locations: classpath:db/migration,classpath:db/demo
+  jpa:
+    show-sql: false
+
+mindspace:
+  frontend-base-url: ${FRONTEND_BASE_URL}
+
+  security:
+    # No defaults. A staging environment with a placeholder signing key is a
+    # staging environment anyone can mint tokens for, and staging often ends up
+    # holding a copy of real data.
+    jwt-secret: ${JWT_SECRET}
+    field-encryption-key: ${FIELD_ENCRYPTION_KEY}
+    allowed-origins: ${ALLOWED_ORIGINS}
+
+  mail:
+    provider: ${MAIL_PROVIDER:logging}
+    from-address: ${MAIL_FROM:staging@mindspace.local}
+
+  # Storage may be left unset here, which selects the local filesystem
+  # provider. That is acceptable on staging in a way it is not in production:
+  # uploads are lost on every deploy, and on staging that is a feature.
+  storage:
+    s3:
+      endpoint: ${STORAGE_S3_ENDPOINT:}
+      region: ${STORAGE_S3_REGION:auto}
+      access-key: ${STORAGE_S3_ACCESS_KEY:}
+      secret-key: ${STORAGE_S3_SECRET_KEY:}
+      bucket: ${STORAGE_S3_BUCKET:}
+    public-base-url: ${STORAGE_PUBLIC_BASE_URL:http://localhost:8080}
+
+  stripe:
+    secret-key: ${STRIPE_SECRET_KEY:}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+
+  ai:
+    api-key: ${AI_API_KEY:}
+
+  video:
+    jitsi-base-url: ${JITSI_BASE_URL:https://meet.jit.si}
+
+# API documentation IS exposed here, which is the whole point of a staging
+# environment you can explore. It is off in production; see
+# application-prod.yml for why.
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
+logging:
+  level:
+    root: INFO
+    # DEBUG, not INFO: staging is where you want the detail. Note that debug
+    # logging on this platform includes request paths, and a path can name the
+    # practitioner a patient is viewing - so staging logs are sensitive if
+    # staging has real data in it.
+    com.mindspace: ${LOG_LEVEL:DEBUG}

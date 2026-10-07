@@ -1,0 +1,71 @@
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+
+/* A 1px lift on hover and a press on click. Small enough to feel physical
+   rather than decorative, and cheap enough not to need Framer Motion. */
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  transform: none;
+}
+
+.btn--sm { padding: var(--space-2) var(--space-3); font-size: var(--text-sm); }
+.btn--md { padding: var(--space-3) var(--space-5); font-size: var(--text-base); }
+.btn--lg { padding: var(--space-4) var(--space-6); font-size: var(--text-lg); }
+
+.btn--primary   { background: var(--accent); color: var(--on-accent); }
+.btn--primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+.btn--secondary { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
+.btn--secondary:hover:not(:disabled) { background: var(--surface-hover); }
+
+.btn--ghost     { background: transparent; color: var(--accent-text); }
+.btn--ghost:hover:not(:disabled) { background: var(--accent-subtle); }
+
+.btn--quiet     { background: transparent; color: var(--text-muted); }
+.btn--quiet:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
+
+.btn--danger    { background: var(--danger); color: #fff; }
+.btn--danger:hover:not(:disabled) { filter: brightness(0.92); }
+
+.btn--full { width: 100%; }
+
+/* The label keeps its own element so the spinner can sit beside it rather
+   than replacing it. Replacing it is what makes a loading button announce
+   nothing to a screen reader. */
+.btn__label { display: inline-block; }
+
+.btn__spinner {
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: btn-spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes btn-spin {
+  to { transform: rotate(360deg); }
+}

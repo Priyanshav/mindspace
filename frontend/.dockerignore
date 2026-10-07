@@ -1,0 +1,17 @@
+# Keep node_modules out of the build context.
+#
+# Beyond the upload cost (it is usually the largest directory in the repo),
+# node_modules contains platform-specific compiled binaries. A copy built on
+# macOS would be copied into a Linux image and fail at runtime with an error
+# that points nowhere useful.
+node_modules/
+dist/
+*.log
+
+.env
+.env.*
+!.env.example
+
+.idea/
+.vscode/
+.DS_Store

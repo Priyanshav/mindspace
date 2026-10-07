@@ -1,0 +1,152 @@
+.staff-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.staff-stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.staff-stat__value { font-size: var(--text-3xl); font-weight: 700; line-height: 1; }
+.staff-stat__label { font-size: var(--text-xs); color: var(--text-subtle); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 650; }
+
+.queue-item__excerpt {
+  background: var(--surface-sunken);
+  border-left: 3px solid var(--border-strong);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--space-3);
+  white-space: pre-wrap;
+  font-size: var(--text-sm);
+}
+
+/* ---------------------------------------------------------------------------
+   Urgent queue items
+   ---------------------------------------------------------------------------
+   A self-harm flag, or a HIGH safety event that has gone unanswered.
+
+   The border is the only visual difference, and it is deliberately the only
+   one. The thing that actually gets these seen is that they are sorted to the
+   top of the list and labelled in words - "Possible self-harm, look at this
+   first". Colour is the reminder, not the message: a moderator with red-green
+   colour blindness, or working on a dim laptop screen in a bright room, gets
+   the same information from the position and the text.
+
+   No animation. A pulsing border on a page about somebody's suicide risk
+   treats it as a notification to be dismissed.
+   --------------------------------------------------------------------------- */
+.queue-item--urgent {
+  border-left: 4px solid var(--danger);
+}
+
+.queue-item--done {
+  /* Reviewed items are still readable, just visually receded. Not hidden
+     behind reduced opacity alone, which would fail contrast requirements. */
+  background: var(--surface-sunken);
+}
+
+.queue-item__note {
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+}
+
+/* ---------------------------------------------------------------------------
+   Content review
+   --------------------------------------------------------------------------- */
+.review-item__title {
+  font-size: var(--text-lg);
+  font-weight: 650;
+  margin: 0 0 var(--space-2);
+}
+
+.review-item__description {
+  color: var(--text-muted);
+  margin: 0 0 var(--space-2);
+  white-space: pre-wrap;
+}
+
+.review-item__player {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
+/* An audio element has no natural height, and browsers give it a default
+   width that ignores the container. Both are set explicitly. */
+audio.review-item__player { height: 54px; }
+
+/* ---------------------------------------------------------------------------
+   Practitioner applications
+   --------------------------------------------------------------------------- */
+.application__name {
+  font-size: var(--text-lg);
+  font-weight: 650;
+  margin: 0 0 var(--space-4);
+}
+
+.application__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+
+.application__facts dt {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 650;
+  color: var(--text-subtle);
+  margin-bottom: var(--space-1);
+}
+
+.application__facts dd {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+/* ---------------------------------------------------------------------------
+   The licence number
+   ---------------------------------------------------------------------------
+   Monospace, spaced out, and selectable as a unit. A reviewer is about to
+   copy this character by character into a medical register's search box, and
+   in a proportional font "1" and "l" are the same shape, as are "0" and "O".
+   Getting one character wrong means either failing to find a real doctor or,
+   far worse, finding a different one and approving the wrong person.
+   --------------------------------------------------------------------------- */
+.application__licence {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  letter-spacing: 0.06em;
+  background: var(--surface-sunken);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  /* Selecting it selects the whole number, so a double-click does not stop
+     at a hyphen and copy half of it. */
+  user-select: all;
+}
+
+.application__flag {
+  color: var(--warning);
+  font-weight: 650;
+}
+
+.application__bio {
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  margin: 0;
+}

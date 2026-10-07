@@ -1,0 +1,153 @@
+/* Styling notes for the crisis banner.
+
+   NO ANIMATION AND NO TRANSITION IN THIS FILE. Not on appearance, not on
+   hover, not on the buttons. See the comment at the top of the .tsx.
+
+   The colour is the warning tone rather than the danger tone. Danger red
+   reads as "you have done something wrong"; the warmer amber reads as
+   attention without accusation. It is also not the only signal - the heading
+   says what this is in words. */
+
+.crisis-banner {
+  background: var(--warning-subtle);
+  border: 2px solid var(--warning);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  margin: var(--space-4) 0;
+}
+
+.crisis-banner__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.crisis-banner__title {
+  font-size: var(--text-lg);
+  color: var(--text);
+  margin: 0;
+}
+
+.crisis-banner__close {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.crisis-banner__close:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.crisis-banner__opening {
+  margin-bottom: var(--space-3);
+  color: var(--text);
+}
+
+.crisis-banner__notice {
+  margin-bottom: var(--space-4);
+  color: var(--text);
+}
+
+.crisis-banner__list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--space-4);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.crisis-banner__item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+
+.crisis-banner__name {
+  font-weight: 650;
+  margin-bottom: var(--space-1);
+}
+
+.crisis-banner__description {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-3);
+}
+
+.crisis-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+/* Deliberately large tap targets: 44px minimum, which is the accessibility
+   guideline and also simply the right call for somebody whose hands are
+   shaking. */
+.crisis-banner__action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.crisis-banner__action:hover {
+  background: var(--accent-hover);
+}
+
+.crisis-banner__action--quiet {
+  background: transparent;
+  color: var(--accent-text);
+  border: 1px solid var(--border-strong);
+}
+
+.crisis-banner__action--quiet:hover {
+  background: var(--surface-hover);
+}
+
+.crisis-banner__hours {
+  font-size: var(--text-xs);
+  color: var(--text-subtle);
+}
+
+.crisis-banner__footnote {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-3);
+}
+
+/* On a phone, stack the call buttons full width. Somebody using this one-handed
+   should not have to aim. */
+@media (max-width: 520px) {
+  .crisis-banner__action {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Text instructions, shown as written rather than as a link. Styled to match
+   the buttons beside it so it does not read as an afterthought. */
+.crisis-banner__sms {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  border-radius: var(--radius-md);
+  font-weight: 600;
+}

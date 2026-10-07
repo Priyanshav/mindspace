@@ -1,0 +1,93 @@
+.landing { max-width: var(--max-width-app); margin: 0 auto; padding: 0 var(--space-5); }
+
+.landing__nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-5) 0;
+  flex-wrap: wrap;
+}
+.landing__brand { font-weight: 700; font-size: var(--text-lg); color: var(--text); text-decoration: none; }
+.landing__nav-links { display: flex; align-items: center; gap: var(--space-5); flex-wrap: wrap; }
+
+/*
+ * Plain navigation links only.
+ *
+ * The :not(.btn) matters. This nav also contains a LinkButton, which renders
+ * as an <a class="btn btn--primary">, and a bare `.landing__nav-links a`
+ * selector wins on specificity over `.btn--primary`. That repainted the
+ * "Create an account" button's label in muted body grey on top of the solid
+ * accent fill - dark text on a mid-blue background, somewhere around 2:1
+ * contrast, and the most important button on the page.
+ *
+ * It was invisible to every automated check: the markup was right, the types
+ * were right, the build passed, and the button worked. It only showed up in a
+ * screenshot.
+ *
+ * The support link below used to carry two !important declarations to escape
+ * this same rule. Those are gone now that the rule no longer reaches it,
+ * which is the point - an !important is usually a note saying some other
+ * selector is too greedy.
+ */
+.landing__nav-links > a:not(.btn) {
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.landing__nav-links > a:not(.btn):hover { color: var(--text); }
+
+/* Styled like the in-app support link, so it is recognisable across both. */
+.landing__support {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--warning);
+  background: var(--warning-subtle);
+  border-radius: var(--radius-full);
+  color: var(--warning);
+  font-weight: 650;
+}
+
+.landing__hero { padding: var(--space-16) 0 var(--space-12); max-width: 44rem; }
+.landing__title { font-size: var(--text-5xl); line-height: 1.1; margin-bottom: var(--space-5); }
+.landing__subtitle { font-size: var(--text-xl); color: var(--text-muted); margin-bottom: var(--space-8); }
+.landing__actions { display: flex; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-5); }
+.landing__reassurance { font-size: var(--text-sm); color: var(--text-subtle); }
+
+.landing__features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(288px, 1fr));
+  gap: var(--space-5);
+  padding-bottom: var(--space-16);
+}
+.landing__feature {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+}
+.landing__feature-icon { font-size: 1.75rem; display: block; margin-bottom: var(--space-3); }
+.landing__feature-title { font-size: var(--text-lg); margin-bottom: var(--space-2); }
+.landing__feature-body { color: var(--text-muted); font-size: var(--text-sm); }
+
+.landing__honest {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-8);
+  margin-bottom: var(--space-16);
+}
+.landing__honest h2 { margin-bottom: var(--space-4); }
+.landing__honest ul { padding-left: var(--space-5); color: var(--text-muted); }
+.landing__honest li { margin-bottom: var(--space-3); }
+
+.landing__footer { border-top: 1px solid var(--border); padding: var(--space-8) 0; }
+.landing__footer-links { display: flex; gap: var(--space-5); flex-wrap: wrap; margin-bottom: var(--space-3); }
+.landing__footer-links a { font-size: var(--text-sm); }
+
+@media (max-width: 640px) {
+  .landing__title { font-size: var(--text-4xl); }
+  .landing__subtitle { font-size: var(--text-lg); }
+  .landing__hero { padding: var(--space-10) 0 var(--space-8); }
+}

@@ -1,0 +1,75 @@
+/* A two-column grid that collapses to one. The check-in and the week are the
+   two things that matter, so they take the full width of their column and the
+   smaller cards sit beside them. */
+.dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.dashboard__checkin { grid-column: 1; }
+.dashboard__week    { grid-column: 1; }
+.dashboard__insights { grid-column: 2; grid-row: 1; }
+.dashboard__next     { grid-column: 2; grid-row: 2; }
+
+.dashboard__stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.dashboard__stat dt {
+  font-size: var(--text-xs);
+  color: var(--text-subtle);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 650;
+  margin-bottom: var(--space-1);
+}
+
+.dashboard__stat dd {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.dashboard__stat-unit {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.dashboard__delta {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+}
+
+.dashboard__appointments { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+
+.dashboard__appointment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-3);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-md);
+}
+
+.dashboard__appointment-when { font-weight: 650; font-size: var(--text-sm); }
+
+/* Below this width the two columns fight each other for the mood graph, which
+   needs the space more than the side cards do. */
+@media (max-width: 1000px) {
+  .dashboard { grid-template-columns: 1fr; }
+  .dashboard__checkin,
+  .dashboard__week,
+  .dashboard__insights,
+  .dashboard__next { grid-column: 1; grid-row: auto; }
+}

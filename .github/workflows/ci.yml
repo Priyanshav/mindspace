@@ -1,0 +1,451 @@
+# =============================================================================
+# MindSpace CI
+#
+# Four jobs, ordered cheapest-first so that the fastest failure is the one you
+# see:
+#
+#   static-checks   ~30s   no database, no build. Contract drift, nullable
+#                          docs, CSS variables, environment docs, and whether
+#                          the committed TypeScript types still match the Java.
+#   backend         ~3m    compile and test against a real Postgres.
+#   frontend        ~1m    typecheck and build.
+#   end-to-end      ~5m    boots the whole stack and opens every screen in a
+#                          real browser as five different roles.
+#
+# WHY THE ORDER MATTERS. Most of the bugs this project actually shipped were
+# not compile errors - they were two lists that disagreed. Those are caught by
+# the 30-second job, so a broken contract fails before anyone waits three
+# minutes for Maven.
+# =============================================================================
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Lets you re-run the pipeline from the Actions tab without an empty commit,
+  # which is what you want when a flaky external service caused the failure.
+  workflow_dispatch:
+
+# Cancel a run when a newer commit is pushed to the same branch. Without this,
+# pushing three fixes in a row queues three full pipelines and you wait for the
+# results of code you have already replaced.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Read-only by default. A workflow that can only read the repository cannot be
+# turned into a way to push to it, whatever a compromised dependency does.
+permissions:
+  contents: read
+
+jobs:
+
+  # ---------------------------------------------------------------------------
+  # 1. Static checks. Nothing is built and nothing is started.
+  # ---------------------------------------------------------------------------
+  static-checks:
+    name: Contracts and documentation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      # Each check is its own step so the Actions UI names the failure. One
+      # combined step would report "Run checks: failed" and make you read the
+      # log to find out which of five things went wrong.
+
+      - name: Contract drift between the backend and the frontend
+        # Permissions, theme names, role codes, moderation targets, plan
+        # feature keys, and request-body types - each compared in every place
+        # it is written down. Every one of these has been a real bug here:
+        # the plan keys would have given paying customers the free tier's
+        # limits, and the theme mismatch made the accessibility theme
+        # impossible to save while blanking the entire palette for anyone
+        # already on it.
+        run: python3 scripts/check-contract-drift.py
+
+      - name: Nullable fields are documented
+        # The frontend's types are generated from the Java records, and the
+        # generator reads nullability from the javadoc. A @param that forgets
+        # to mention null produces a TypeScript type promising a value is
+        # always there - a type that lies is worse than no type.
+        run: python3 scripts/check-nullable-docs.py
+
+      - name: Every CSS custom property is defined
+        # An undefined var() silently applies nothing. That is how the "missing
+        # day" marker on the mood graph rendered as literally nothing, and how
+        # an unknown theme blanked every colour on the page.
+        run: python3 scripts/check-css-variables.py
+      - name: Every theme meets WCAG AA for contrast
+        run: python3 scripts/check-colour-contrast.py
+      - name: Every API test suite can actually fail
+        run: python3 scripts/check-test-assertions.py
+
+      - name: .env.example matches what the application reads
+        # Both directions: a documented variable nothing reads (somebody
+        # configures it and nothing happens) and a required variable nobody
+        # documented (the deploy fails on a value no one knew about).
+        run: python3 scripts/check-env-documented.py
+
+      - name: Every documentation link resolves
+        # Doc rot is silent in the same way the rest of this project's bugs
+        # were: a link to a moved file renders as a normal blue link and 404s
+        # only when somebody clicks it, usually mid-deploy.
+        run: python3 scripts/check-doc-links.py
+
+      - name: The Java records all parse
+        # Only the parser runs here. It reads the source tree and needs
+        # nothing else.
+        #
+        # The regenerate-and-diff check that used to live in this job has
+        # moved to "End-to-end", because emit-types.py cannot run without a
+        # running backend - it reads the OpenAPI document to tell public DTOs
+        # from internal ones. Calling it here crashed on a missing file, so
+        # this job was red on every run and the diff it was supposed to
+        # perform never happened anywhere. See docs/BUGS_FOUND.md #46.
+        run: python3 scripts/parse-java-dtos.py
+
+  # ---------------------------------------------------------------------------
+  # 2. Backend
+  # ---------------------------------------------------------------------------
+  backend:
+    name: Backend
+    runs-on: ubuntu-24.04
+
+    # A real Postgres, not an in-memory substitute. The schema uses jsonb,
+    # partial unique indexes, a tsrange exclusion constraint for overlapping
+    # appointments, and CHECK constraints that H2 does not implement. Testing
+    # against H2 would mean the migrations that ship are the ones nobody ran.
+    services:
+      postgres:
+        image: postgres:16.6-alpine
+        env:
+          POSTGRES_DB: mindspace_test
+          POSTGRES_USER: mindspace
+          POSTGRES_PASSWORD: mindspace
+        ports:
+          - 5432:5432
+        # Without a health check the steps below start before Postgres accepts
+        # queries, and the first migration fails with a connection error that
+        # reads like a configuration problem.
+        options: >-
+          --health-cmd "pg_isready -U mindspace -d mindspace_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          # Caches ~/.m2 keyed on pom.xml. Turns a three-minute dependency
+          # download into a few seconds on every run after the first.
+          cache: maven
+
+      - name: Compile
+        working-directory: backend
+        run: mvn -B --no-transfer-progress clean compile
+
+      # BE HONEST ABOUT THIS STEP.
+      #
+      # backend/src/test is EMPTY. There are no JUnit tests in this repository,
+      # so this step compiles the (absent) test sources and passes trivially.
+      # It is here so that adding the first real test does not also require
+      # editing the pipeline - and it is labelled so that a green tick here is
+      # not mistaken for evidence of unit test coverage.
+      #
+      # What actually verifies this backend is the end-to-end job below: the
+      # API suite in scripts/api-tests, run against a real Postgres with the
+      # demo data, plus the browser checks. That combination found every bug in
+      # README.md's list, including several that unit tests would have missed
+      # because each individual class was behaving exactly as written - the
+      # forged webhook that returned 200, the request-body key mismatch that
+      # recorded a no-show for a patient who attended, and the theme name that
+      # existed in Java but not in the CSS.
+      #
+      # Real unit tests are on the roadmap. See README.md, "Not built yet".
+      - name: Compile tests (note - there are no JUnit tests yet)
+        working-directory: backend
+        run: mvn -B --no-transfer-progress test-compile
+
+      - name: Package
+        working-directory: backend
+        run: mvn -B --no-transfer-progress package -DskipTests
+
+      # Handed to the end-to-end job so it does not rebuild from scratch.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-jar
+          path: backend/target/mindspace-backend-*.jar
+          retention-days: 1
+
+  # ---------------------------------------------------------------------------
+  # 3. Frontend
+  # ---------------------------------------------------------------------------
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # npm ci, not npm install: ci installs exactly what the lock file pins
+      # and fails if the lock file and package.json disagree. npm install would
+      # happily resolve a newer minor version, so CI would be testing code that
+      # nobody has locally.
+      - name: Install
+        working-directory: frontend
+        run: npm ci
+
+      # `npm run build` already runs `tsc --noEmit` first, but running it as
+      # its own step means a type error is reported as "Typecheck: failed"
+      # rather than buried in build output.
+      - name: Typecheck
+        working-directory: frontend
+        run: npx tsc --noEmit
+
+      - name: Build
+        working-directory: frontend
+        run: npm run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 1
+
+  # ---------------------------------------------------------------------------
+  # 4. End to end: the whole stack, in a real browser.
+  #
+  # This job exists because of a specific, humbling experience on this project.
+  # Every check above was green - the backend compiled, the types were
+  # generated from the Java, the API tests passed, the contract checks agreed -
+  # and the app was still broken in ways only a browser could show:
+  #
+  #   - nobody could sign in (CORS: Chrome attaches Origin to same-origin
+  #     POSTs, so the Vite proxy does not exempt the app from CORS)
+  #   - the "Create an account" button rendered muted grey on solid blue,
+  #     about 2:1 contrast, because a nav-link rule out-specified .btn--primary
+  #   - moderators were bounced off the content review page they own
+  #   - the fifth theme did not exist under the name the CSS used, so the
+  #     accessibility theme could not be saved and any account already on it
+  #     browsed with every colour variable resolving to empty
+  #   - the mood graph's day labels overflowed the card by exactly the height
+  #     of the label row
+  #
+  # None of those are visible to a compiler, a type generator, or an API test.
+  # ---------------------------------------------------------------------------
+  end-to-end:
+    name: Every screen in a browser
+    runs-on: ubuntu-24.04
+    needs: [backend, frontend]
+
+    services:
+      postgres:
+        image: postgres:16.6-alpine
+        env:
+          POSTGRES_DB: mindspace
+          POSTGRES_USER: mindspace
+          POSTGRES_PASSWORD: mindspace
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mindspace -d mindspace"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: backend-jar
+          path: backend-jar
+
+      - name: Start the backend
+        env:
+          # The DEV profile, on purpose: it is the profile that seeds the demo
+          # accounts, and the browser checks sign in as all five roles. It also
+          # enables the OpenAPI document, which the type cross-check reads.
+          SPRING_PROFILES_ACTIVE: dev
+          DATABASE_URL: jdbc:postgresql://localhost:5432/mindspace
+          DATABASE_USER: mindspace
+          DATABASE_PASSWORD: mindspace
+          REDIS_HOST: localhost
+          # Both loopback spellings. The browser is driven at localhost:5173
+          # and curl uses 127.0.0.1, and those are DIFFERENT ORIGINS to a
+          # browser even though they are the same machine. Getting this wrong
+          # is what made sign-in fail with "Invalid CORS request" while every
+          # curl-based test passed.
+          ALLOWED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+        run: |
+          java -jar backend-jar/mindspace-backend-*.jar > backend.log 2>&1 &
+          echo "waiting for the API to answer"
+          # Poll rather than sleep a fixed time. Flyway has ~22 migrations to
+          # apply against an empty database, and a fixed sleep is either too
+          # short (flaky) or too long (slow) on a shared runner.
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://localhost:8080/health > /dev/null; then
+              echo "API is up after ${attempt}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::the API did not start within 60 seconds"
+          cat backend.log
+          exit 1
+
+      - name: Install frontend dependencies and Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          # --with-deps installs the system libraries Chromium needs. Without
+          # it, Playwright downloads the browser and it fails to launch with a
+          # missing-shared-library error.
+          npx playwright install --with-deps chromium
+
+      - name: Start the dev server
+        working-directory: frontend
+        run: |
+          npx vite --port 5173 --host 127.0.0.1 > ../vite.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://localhost:5173/ > /dev/null; then
+              echo "dev server is up after ${attempt}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::the dev server did not start within 30 seconds"
+          cat ../vite.log
+          exit 1
+
+      - name: API test suite
+        # Runs before the browser checks on purpose. If the API is broken, the
+        # browser job produces 130 screenshots of error states and the real
+        # cause is buried in the middle of them.
+        env:
+          API_BASE_URL: http://127.0.0.1:8080
+          PGHOST: localhost
+          PGPORT: '5432'
+          PGUSER: mindspace
+          PGDATABASE: mindspace
+          PGPASSWORD: mindspace
+        run: ./scripts/api-tests/run-all.sh
+
+      - name: Open all 26 screens as all 5 roles
+        # Fails on any console error, any uncaught page error, any failed
+        # network request and any 4xx. "The page rendered" is not the bar: a
+        # screen that renders while logging a 403 is a screen with a bug.
+        working-directory: frontend
+        run: node ../scripts/browser/screenshot-every-screen.mjs
+
+      - name: Every theme defines every colour it uses
+        # Reads the computed styles in a real browser for each of the five
+        # themes. A theme that leaves a property undefined does not throw - it
+        # just renders that colour as nothing, which on a white background can
+        # look close enough to the light theme to pass a glance.
+        working-directory: frontend
+        run: node ../scripts/browser/check-theme-completeness.mjs
+
+      - name: Payment webhook rejects forged signatures
+        # This one earns its place. Stripe's constructEvent PARSES the payload
+        # before it VERIFIES the signature, so an early draft of this endpoint
+        # answered HTTP 200 to a completely forged webhook - a free
+        # subscription for anyone who read the docs. The fix verifies the
+        # header explicitly first; this proves it stayed fixed.
+        #
+        # Note the WRAPPER, not the Python script directly. The script only
+        # tests anything if the backend has a webhook secret configured;
+        # without one the endpoint answers 503 to forged and genuine requests
+        # alike and all 13 checks fail for a reason unrelated to security.
+        # The wrapper starts a second instance on its own port with fake but
+        # well-formed keys, asserts it is NOT in mock mode, runs the checks,
+        # and shuts it down. The main instance stays in mock mode, which is
+        # what the API suite above expects.
+        #
+        # An earlier version of this pipeline did call the script directly and
+        # would have been red on every single run.
+        env:
+          DATABASE_URL: jdbc:postgresql://localhost:5432/mindspace
+          DATABASE_USER: mindspace
+          DATABASE_PASSWORD: mindspace
+          REDIS_HOST: localhost
+        run: ./scripts/check-webhook-security.sh
+
+      - name: The committed TypeScript types still match the running API
+        # This is the only place the type check can honestly run, because it
+        # is the only job with a live backend.
+        #
+        # Two things happen here. The parser cross-checks what it read from
+        # the Java against the OpenAPI document, so a DTO its regex missed is
+        # reported rather than silently absent from types.ts. Then the emitter
+        # regenerates the file and we diff it against what is committed.
+        #
+        # git diff --exit-code is the whole check: 0 if identical, 1 if not.
+        # A failure means somebody changed a DTO without regenerating, and the
+        # frontend is now typed against a contract the server no longer serves.
+        run: |
+          mkdir -p scripts/build
+          curl --fail --silent http://localhost:8080/v3/api-docs > scripts/build/openapi.json
+          python3 scripts/parse-java-dtos.py
+          python3 scripts/emit-types.py
+          if ! git diff --exit-code -- frontend/src/lib/types.ts; then
+            echo "::error::frontend/src/lib/types.ts is out of date. With the backend running:"
+            echo "::error::  curl -s localhost:8080/v3/api-docs > scripts/build/openapi.json"
+            echo "::error::  python3 scripts/parse-java-dtos.py && python3 scripts/emit-types.py"
+            exit 1
+          fi
+
+      # Screenshots and logs, kept only on failure. Twenty-six screens times
+      # five roles is 130 images; uploading them on every green run would be
+      # noise, but on a red run they are the fastest way to see what broke.
+      - name: Upload screenshots and logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-evidence
+          path: |
+            shots/
+            backend.log
+            vite.log
+          retention-days: 7

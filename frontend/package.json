@@ -1,0 +1,30 @@
+{
+  "name": "mindspace-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "MindSpace web client. React 18 + TypeScript + Vite.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "check:screens": "node ../scripts/browser/screenshot-every-screen.mjs",
+    "check:themes": "node ../scripts/browser/check-theme-completeness.mjs"
+  },
+  "dependencies": {
+    "framer-motion": "^11.15.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.2",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "playwright": "^1.49.1",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}

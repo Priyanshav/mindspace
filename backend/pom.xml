@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  MindSpace backend build file.
+
+  Why this file exists: it lists every library the backend needs and pins the
+  versions, so the build is repeatable on any machine and in CI.
+
+  One deliberate simplification: this single application can run in two modes,
+  chosen by Spring profile at startup.
+    - profile "web"    -> serves the HTTP/WebSocket API (the default)
+    - profile "worker" -> drains the media transcode queue and runs FFmpeg
+  Same jar, same Docker image, different profile. We avoided a separate Maven
+  module for the worker because sharing entities between modules would have
+  meant a third "common" module and a more complicated build for no real gain.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>3.4.1</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>com.mindspace</groupId>
+  <artifactId>mindspace-backend</artifactId>
+  <version>0.1.0</version>
+  <name>MindSpace Backend</name>
+
+  <properties>
+    <java.version>21</java.version>
+    <mapstruct.version>1.6.3</mapstruct.version>
+    <jjwt.version>0.12.6</jjwt.version>
+    <springdoc.version>2.7.0</springdoc.version>
+    <testcontainers.version>1.20.4</testcontainers.version>
+    <aws.sdk.version>2.29.52</aws.sdk.version>
+    <stripe.version>28.4.0</stripe.version>
+  </properties>
+
+  <dependencies>
+    <!-- Web API + validation of every incoming request body -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+
+    <!-- Authentication and authorization -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-oauth2-client</artifactId>
+    </dependency>
+    <!-- Argon2PasswordEncoder needs BouncyCastle at runtime -->
+    <dependency>
+      <groupId>org.bouncycastle</groupId>
+      <artifactId>bcprov-jdk18on</artifactId>
+      <version>1.79</version>
+    </dependency>
+
+    <!-- Database access + migrations -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-jpa</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-database-postgresql</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+
+    <!-- Redis: caching, rate limit counters, refresh-token denylist, job queue -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-redis</artifactId>
+    </dependency>
+
+    <!--
+      There is deliberately NO spring-boot-starter-websocket.
+
+      It was here, and it was unused: nothing registered a handler and the
+      client never opened a socket. An unused starter is not free - it is more
+      code on the classpath to keep patched, and it advertises a capability
+      that does not exist, which is how a reviewer comes away believing
+      notifications are pushed when they are polled.
+
+      Notifications ARE POLLED. AppShell.tsx asks for the unread count once a
+      minute. For a number that changes a few times a day that is
+      indistinguishable to the user, and it avoids a lot of moving parts: no
+      sticky sessions, no reconnection logic, no separate authentication path
+      for the handshake. If live updates are ever genuinely needed - a
+      practitioner watching a waiting room, say - add it back then, together
+      with a handler and a client that use it.
+    -->
+
+
+    <!-- Transactional email: verification, password reset, reminders -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-mail</artifactId>
+    </dependency>
+
+    <!-- /health endpoint for load balancers and uptime monitoring -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+
+    <!-- JWT signing and parsing -->
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-api</artifactId>
+      <version>${jjwt.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-impl</artifactId>
+      <version>${jjwt.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-jackson</artifactId>
+      <version>${jjwt.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+
+    <!-- Auto-generated API docs at /swagger-ui.html -->
+    <dependency>
+      <groupId>org.springdoc</groupId>
+      <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+      <version>${springdoc.version}</version>
+    </dependency>
+
+    <!-- Boilerplate reduction (getters, builders) and DTO mapping -->
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <optional>true</optional>
+    </dependency>
+    <dependency>
+      <groupId>org.mapstruct</groupId>
+      <artifactId>mapstruct</artifactId>
+      <version>${mapstruct.version}</version>
+    </dependency>
+
+    <!-- Testing -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!--
+      Object storage for uploaded images, video and audio.
+
+      The AWS S3 SDK rather than a hand-rolled HTTP client, because request
+      signing is the one part of talking to S3 you should not write yourself -
+      SigV4 is fiddly, easy to get subtly wrong, and a subtly wrong signature
+      fails in ways that are painful to debug.
+
+      It is used against Cloudflare R2 in production and MinIO locally. Both
+      speak the S3 API, so the same code covers all three and there is no
+      vendor lock-in beyond a protocol that four providers implement.
+
+      Only the s3 module is pulled in, not the whole SDK bill of materials.
+    -->
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>s3</artifactId>
+      <version>${aws.sdk.version}</version>
+    </dependency>
+
+    <!--
+      Stripe, for subscriptions.
+
+      The official SDK rather than raw HTTP, for one reason above all others:
+      Webhook.constructEvent. Verifying a webhook signature by hand means
+      getting HMAC over the exact raw body right, comparing in constant time,
+      and enforcing a timestamp tolerance to stop replays. Getting any of that
+      subtly wrong produces an endpoint that accepts forged "payment
+      succeeded" events, and it produces one silently.
+
+      That is not a place to save a dependency.
+    -->
+    <dependency>
+      <groupId>com.stripe</groupId>
+      <artifactId>stripe-java</artifactId>
+      <version>${stripe.version}</version>
+    </dependency>
+
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>postgresql</artifactId>
+      <version>${testcontainers.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${testcontainers.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <excludes>
+            <exclude>
+              <groupId>org.projectlombok</groupId>
+              <artifactId>lombok</artifactId>
+            </exclude>
+          </excludes>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <!-- Lombok and MapStruct are annotation processors; order matters,
+               Lombok must run first so MapStruct can see generated getters. -->
+          <annotationProcessorPaths>
+            <path>
+              <groupId>org.projectlombok</groupId>
+              <artifactId>lombok</artifactId>
+              <version>${lombok.version}</version>
+            </path>
+            <path>
+              <groupId>org.mapstruct</groupId>
+              <artifactId>mapstruct-processor</artifactId>
+              <version>${mapstruct.version}</version>
+            </path>
+          </annotationProcessorPaths>
+        </configuration>
+      </plugin>
+      <!-- Surefire runs *Test classes; Testcontainers-based *IT classes are
+           run separately by CI where Docker is available. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <excludes>
+            <exclude>**/*IT.java</exclude>
+          </excludes>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

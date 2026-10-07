@@ -1,0 +1,174 @@
+# Base configuration, shared by every environment.
+#
+# Rule followed throughout this file: no secret has a working default. Where a
+# value must be supplied, the ${VAR} has no fallback, so the application fails
+# loudly at startup instead of quietly running with a known-insecure value.
+spring:
+  application:
+    name: mindspace
+
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/mindspace}
+    username: ${DATABASE_USER:mindspace}
+    password: ${DATABASE_PASSWORD:mindspace}
+    hikari:
+      # Connection pool sizing. Small on purpose: each backend instance holds
+      # its own pool, so 10 connections across 4 instances is already 40
+      # connections against the database. Managed Postgres plans cap this
+      # lower than people expect.
+      maximum-pool-size: ${DATABASE_POOL_SIZE:10}
+      minimum-idle: 2
+      connection-timeout: 10000
+
+  jpa:
+    hibernate:
+      # NEVER "update" or "create". Flyway owns the schema; letting Hibernate
+      # alter tables would mean the database shape depends on which version of
+      # the code started last.
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+          batch_size: 25
+
+  flyway:
+    enabled: true
+    # Note there is no "classpath:db/demo" here. Demo accounts are added by the
+    # dev and staging profiles only, so they physically cannot reach production.
+    locations: classpath:db/migration
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 3000
+
+  servlet:
+    multipart:
+      # A hard ceiling on upload size. Per-plan limits are enforced separately
+      # in the service layer; this is the blunt protection against someone
+      # posting a 40 GB file at the server.
+      max-file-size: 512MB
+      max-request-size: 512MB
+
+server:
+  port: ${PORT:8080}
+  # Tell Spring to trust the proxy headers for scheme and host, which is what
+  # makes generated links use https behind Cloudflare instead of http.
+  forward-headers-strategy: framework
+  error:
+    # Never send a stack trace to a client. GlobalExceptionHandler produces the
+    # response; these settings make sure the fallback path is also quiet.
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Only the health endpoint is exposed. The others report configuration,
+        # beans and environment variables, which is exactly what an attacker
+        # would like to read.
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+mindspace:
+  frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
+
+  security:
+    jwt-secret: ${JWT_SECRET}
+    jwt-issuer: mindspace
+    access-token-minutes: 15
+    field-encryption-key: ${FIELD_ENCRYPTION_KEY}
+    # Comma separated. Never a wildcard.
+    # The fallback after the colon applies only when ALLOWED_ORIGINS is
+    # unset, which in production it never is - application-prod.yml fails
+    # startup if it is missing. So this default exists purely for someone
+    # running the jar locally, and it covers both loopback spellings for
+    # the reason described in application-dev.yml.
+    allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+
+  mail:
+    provider: ${MAIL_PROVIDER:logging}
+    from-address: ${MAIL_FROM:hello@mindspace.local}
+
+  # ---------------------------------------------------------------------------
+  # Object storage for uploads
+  #
+  # NOTE ON KEY NAMES. Everything under mindspace.* here must match the string
+  # in the matching @Value in the Java code, exactly. There is no compiler
+  # check on that, and a mismatch is silent: the @Value default wins and the
+  # configured value is simply never read.
+  #
+  # We shipped that bug once already in this project - the plans table used
+  # "chatbotMessagesPerDay" while the code read "chatbotDailyMessages", so
+  # every paying customer would have got the free tier's limits. There is now a
+  # startup validator for the plan keys (PlanFeatureKeyValidator); for these,
+  # the protection is that both storage and billing REFUSE TO START in the prod
+  # profile when they are unset, so a typo is a failed deploy rather than a
+  # silent fallback. See MediaStorageConfiguration and BillingConfiguration.
+  # ---------------------------------------------------------------------------
+  storage:
+    # Left empty on purpose. Empty means "no bucket configured", which selects
+    # the local filesystem provider in development and refuses to start in
+    # production. Giving these working defaults would mean a production deploy
+    # with a missing variable quietly wrote users' uploads to a container disk
+    # and lost them on the next deploy.
+    s3:
+      endpoint: ${STORAGE_S3_ENDPOINT:}
+      # "auto" is what Cloudflare R2 expects. AWS S3 wants a real region.
+      region: ${STORAGE_S3_REGION:auto}
+      access-key: ${STORAGE_S3_ACCESS_KEY:}
+      secret-key: ${STORAGE_S3_SECRET_KEY:}
+      bucket: ${STORAGE_S3_BUCKET:}
+
+    # Used only by the local development provider.
+    local-directory: ${STORAGE_LOCAL_DIR:./local-uploads}
+    local-signing-secret: ${STORAGE_LOCAL_SIGNING_SECRET:dev-only-local-signing-secret}
+    # The API's own base URL, so local signed URLs point back at it.
+    public-base-url: ${STORAGE_PUBLIC_BASE_URL:http://localhost:8080}
+
+  # ---------------------------------------------------------------------------
+  # The AI chatbot
+  #
+  # No key means the offline mock, which is the default for a fresh checkout.
+  # The default base URL is Groq, which has a free tier and speaks the OpenAI
+  # chat-completions shape. Nothing in the code depends on that choice.
+  # ---------------------------------------------------------------------------
+  ai:
+    base-url: ${AI_BASE_URL:https://api.groq.com/openai/v1}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:llama-3.3-70b-versatile}
+
+  # ---------------------------------------------------------------------------
+  # Payments
+  #
+  # Both must be set together. A secret key without a webhook secret means
+  # checkout works and the platform never learns whether anybody paid, which is
+  # worse than no payments at all. BillingConfiguration enforces that.
+  # ---------------------------------------------------------------------------
+  stripe:
+    secret-key: ${STRIPE_SECRET_KEY:}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+
+  # ---------------------------------------------------------------------------
+  # Video sessions
+  #
+  # See JitsiVideoCallProvider: the public meet.jit.si is fine for development
+  # and is NOT adequate for real clinical sessions. Production needs a
+  # self-hosted Jitsi with JWT auth, or a provider that will sign a data
+  # processing agreement.
+  # ---------------------------------------------------------------------------
+  video:
+    jitsi-base-url: ${JITSI_BASE_URL:https://meet.jit.si}
+    room-prefix: ${JITSI_ROOM_PREFIX:mindspace-}
+
+logging:
+  level:
+    root: INFO
+    com.mindspace: ${LOG_LEVEL:INFO}

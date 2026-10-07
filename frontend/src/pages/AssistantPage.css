@@ -1,0 +1,78 @@
+.assistant { display: flex; flex-direction: column; min-height: 520px; }
+
+.assistant__provider {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-sunken);
+}
+
+.assistant__messages {
+  flex: 1;
+  overflow-y: auto;
+  max-height: 52vh;
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.assistant__intro { display: flex; flex-direction: column; gap: var(--space-4); }
+
+.bubble {
+  max-width: 76%;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* The user's messages are right-aligned in the accent colour; the assistant's
+   are left-aligned and plain. The asymmetry is what makes it readable at a
+   glance who said what, without reading either. */
+.bubble--user {
+  align-self: flex-end;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-bottom-right-radius: var(--radius-sm);
+}
+
+.bubble--assistant {
+  align-self: flex-start;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-bottom-left-radius: var(--radius-sm);
+}
+
+/* pre-wrap so the model's paragraph breaks survive without rendering its
+   output as markup. */
+.bubble__body { white-space: pre-wrap; font-size: var(--text-sm); line-height: 1.6; }
+.bubble__time { font-size: 10px; opacity: 0.7; align-self: flex-end; }
+
+.assistant__composer {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--border);
+  align-items: flex-end;
+}
+
+.assistant__input { min-height: 52px; }
+
+.assistant__limit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  padding: var(--space-5);
+  border-top: 1px solid var(--border);
+  background: var(--warning-subtle);
+  font-size: var(--text-sm);
+}
+
+.assistant__footnote { margin-top: var(--space-4); text-align: center; }

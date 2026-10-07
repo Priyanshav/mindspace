@@ -1,0 +1,446 @@
+/* ==========================================================================
+   The six themes.
+
+   HOW THIS WORKS
+   Every theme is a block of CSS custom properties on [data-theme="..."].
+   Switching theme sets one attribute on <html>; nothing re-renders and no
+   component knows which theme is active.
+
+   Components must only ever use var(--...) names from this file. If a
+   component hardcodes #fff it will look broken in four of the six themes,
+   and nobody will notice until a user complains.
+
+   WHY THE VARIABLE NAMES ARE ROLES, NOT COLOURS
+   --surface, not --white. --text-muted, not --grey-600. A name that describes
+   the job survives a theme where "white" is actually near-black; a name that
+   describes the colour does not.
+
+   CONTRAST IS NOT A JUDGEMENT CALL
+   scripts/check-colour-contrast.py reads the real values out of this file and
+   fails the build if any pair a user actually reads drops below WCAG AA. It
+   exists because "make it calmer" and "make it unreadable" are the same edit:
+   lowering saturation and lightening foregrounds is exactly how a palette
+   becomes gentle, and exactly how it becomes illegible. The pleasant part is
+   taste; the readable part is arithmetic, so the arithmetic is automated.
+
+   Pure #fff on pure #000 is technically 21:1 and physically unpleasant - the
+   halation makes thin text look like it is vibrating - so the dark theme uses
+   a soft off-white on a lifted near-black instead.
+   ========================================================================== */
+
+:root {
+  /* ---- Things that do not change between themes ---------------------- */
+
+  /* Type scale. A single ratio, so headings relate to each other. */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-serif: Georgia, 'Times New Roman', serif;
+  --font-mono: 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --text-4xl: 2.25rem;
+  --text-5xl: 3rem;
+
+  /* Spacing, in multiples of 4px. Using a scale rather than arbitrary values
+     is what stops a layout from drifting a pixel at a time. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 999px;
+
+  --max-width-prose: 68ch;
+  --max-width-app: 1180px;
+
+  /* Motion. Durations live here so "make the app calmer" is one edit, and so
+     the reduced-motion override at the bottom of this file can zero them. */
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* The five mood colours, from lowest to highest.
+     Deliberately not a red-to-green ramp: telling somebody their feelings are
+     "red" is a judgement, and red/green is also the most common form of colour
+     blindness. This runs cool-to-warm instead, and every mood is additionally
+     labelled with a word and an emoji so colour is never the only signal. */
+  --mood-1: #64789a;
+  --mood-2: #7d92a9;
+  --mood-3: #97a89a;
+  --mood-4: #cfa878;
+  --mood-5: #e8b26a;
+}
+
+/* ==========================================================================
+   1. LIGHT — the default. Calm and warm rather than bright and clinical.
+
+   The earlier version of this theme was a cold near-grey (#f7f8fa) under
+   white cards with a saturated blue accent. It was legible but it read as
+   pale and administrative, which is the wrong feeling for an app somebody
+   opens on a bad day.
+
+   Two changes fixed that without touching contrast: the page background is
+   warm linen instead of cold grey, so white cards actually lift off it, and
+   the accent is eucalyptus rather than corporate blue. Warmth here is doing
+   a job - it is the difference between "clinic waiting room" and "somewhere
+   you would sit down".
+   ========================================================================== */
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f1efe9;
+  --bg-subtle: #e9e5db;
+  --surface: #fdfcf9;
+  --surface-raised: #ffffff;
+  --surface-sunken: #eeeae1;
+  --surface-hover: #f6f4ee;
+
+  /* Deep warm charcoal with a green undertone, not #000. Pure black on a
+     light background is a harder edge than most people want to read for
+     long, and this still clears AAA comfortably. */
+  --text: #2a312c;
+  --text-muted: #58605a;
+  --text-subtle: #6f776f;
+  --text-inverse: #fdfcf9;
+
+  --border: #e0dcd1;
+  --border-strong: #c6c1b3;
+
+  --accent: #3f7a63;
+  --accent-hover: #336352;
+  --accent-subtle: #e5eee9;
+  --accent-text: #2c5a49;
+  --on-accent: #ffffff;
+
+  --success: #38714b;
+  --success-subtle: #e6f0e8;
+  --warning: #8a5e1c;
+  --warning-subtle: #f7eede;
+  --danger: #a2453c;
+  --danger-subtle: #f8e8e5;
+  --info: #396878;
+  --info-subtle: #e5eef2;
+
+  /* Warm-tinted shadows. A blue-black shadow over a warm background reads as
+     grubby; matching the shadow to the palette is why these feel soft. */
+  --shadow-sm: 0 1px 2px rgba(58, 48, 34, 0.06);
+  --shadow-md: 0 2px 10px rgba(58, 48, 34, 0.08);
+  --shadow-lg: 0 10px 32px rgba(58, 48, 34, 0.11);
+
+  --skeleton-base: #e7e2d8;
+  --skeleton-shine: #f4f1eb;
+}
+
+/* ==========================================================================
+   2. DARK — for evenings, and for the many people who simply prefer it.
+
+   Warm near-black rather than blue-black, and a soft off-white for text
+   instead of #fff. Pure white on pure black is technically 21:1 and
+   physically unpleasant to read; the halation makes thin text look like it
+   is vibrating.
+   ========================================================================== */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #161a18;
+  --bg-subtle: #101312;
+  --surface: #1f2421;
+  --surface-raised: #262b28;
+  --surface-sunken: #141816;
+  --surface-hover: #2a302c;
+
+  --text: #e6e4db;
+  --text-muted: #a6aca2;
+  --text-subtle: #8b9187;
+  --text-inverse: #161a18;
+
+  --border: #333a35;
+  --border-strong: #4b534c;
+
+  --accent: #82bb9f;
+  --accent-hover: #9acbb2;
+  --accent-subtle: #22302a;
+  --accent-text: #9fcfb6;
+  /* Dark label on a light accent. The reverse - white on sage - fails at this
+     lightness, and the button label is the one piece of text that absolutely
+     cannot be marginal. */
+  --on-accent: #121714;
+
+  --success: #83bb95;
+  --success-subtle: #1e2a22;
+  --warning: #d9ae6d;
+  --warning-subtle: #2d2618;
+  --danger: #e2928a;
+  --danger-subtle: #31211f;
+  --info: #8ab6cd;
+  --info-subtle: #1c2a30;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 2px 10px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 10px 32px rgba(0, 0, 0, 0.6);
+
+  --skeleton-base: #262b28;
+  --skeleton-shine: #303631;
+}
+
+/* ==========================================================================
+   3. TEAL_CALM — sea glass. Cool and quiet without being cold.
+
+   The coolest of the light themes, for people who find warm palettes
+   fussy. Low saturation throughout so nothing competes with the content.
+   ========================================================================== */
+[data-theme='teal-calm'] {
+  color-scheme: light;
+
+  --bg: #e9f1ef;
+  --bg-subtle: #dceae7;
+  --surface: #fafefc;
+  --surface-raised: #ffffff;
+  --surface-sunken: #e2edea;
+  --surface-hover: #f0f7f5;
+
+  --text: #14302c;
+  --text-muted: #456159;
+  --text-subtle: #5d7871;
+  --text-inverse: #fafefc;
+
+  --border: #cbdfdb;
+  --border-strong: #a9c6c1;
+
+  --accent: #1d716a;
+  --accent-hover: #155a54;
+  --accent-subtle: #daebe8;
+  --accent-text: #17564f;
+  --on-accent: #ffffff;
+
+  --success: #1f7350;
+  --success-subtle: #dcece4;
+  --warning: #825c1e;
+  --warning-subtle: #f4ecda;
+  --danger: #9d423c;
+  --danger-subtle: #f6e4e2;
+  --info: #2a6070;
+  --info-subtle: #dfebf0;
+
+  --shadow-sm: 0 1px 2px rgba(20, 48, 44, 0.06);
+  --shadow-md: 0 2px 10px rgba(20, 48, 44, 0.08);
+  --shadow-lg: 0 10px 32px rgba(20, 48, 44, 0.11);
+
+  --skeleton-base: #dfeae7;
+  --skeleton-shine: #eff6f4;
+}
+
+/* ==========================================================================
+   4. LAVENDER_DUSK — soft and dusk-lit. The gentlest of the six.
+   ========================================================================== */
+[data-theme='lavender-dusk'] {
+  color-scheme: light;
+
+  --bg: #f1eef6;
+  --bg-subtle: #e7e1f0;
+  --surface: #fdfcff;
+  --surface-raised: #ffffff;
+  --surface-sunken: #ebe6f3;
+  --surface-hover: #f5f2fa;
+
+  --text: #272038;
+  --text-muted: #574e6d;
+  --text-subtle: #6d6485;
+  --text-inverse: #fdfcff;
+
+  --border: #ded7eb;
+  --border-strong: #c1b7d8;
+
+  --accent: #66509b;
+  --accent-hover: #533f80;
+  --accent-subtle: #eae4f6;
+  --accent-text: #523f7c;
+  --on-accent: #ffffff;
+
+  --success: #3f7355;
+  --success-subtle: #e6efe9;
+  --warning: #85601f;
+  --warning-subtle: #f5ecdd;
+  --danger: #9e4347;
+  --danger-subtle: #f7e5e7;
+  --info: #42597f;
+  --info-subtle: #e7ecf5;
+
+  --shadow-sm: 0 1px 2px rgba(39, 32, 56, 0.06);
+  --shadow-md: 0 2px 10px rgba(39, 32, 56, 0.08);
+  --shadow-lg: 0 10px 32px rgba(39, 32, 56, 0.12);
+
+  --skeleton-base: #e6e0f0;
+  --skeleton-shine: #f3f0f9;
+}
+
+/* ==========================================================================
+   5. WARM_SAND — sand and clay. The warmest of the six.
+
+   This theme was specified from the start, then went missing: the Java enum
+   and the database constraint listed WARM_SAND while the CSS only ever had
+   high-contrast. Because an unknown [data-theme] does not fall back, anyone
+   whose stored theme was WARM_SAND browsed with no palette at all - every
+   colour variable resolved to empty. It is now a real theme with a real
+   palette, and a CI check compares all five places the name is written.
+   ========================================================================== */
+[data-theme='warm-sand'] {
+  color-scheme: light;
+
+  --bg: #f4ede2;
+  --bg-subtle: #ece2d2;
+  --surface: #fffcf6;
+  --surface-raised: #ffffff;
+  --surface-sunken: #f0e7d9;
+  --surface-hover: #faf4ea;
+
+  --text: #33291d;
+  --text-muted: #665847;
+  --text-subtle: #7c6e5b;
+  --text-inverse: #fffcf6;
+
+  --border: #e5dac6;
+  --border-strong: #cbbca2;
+
+  --accent: #975c31;
+  --accent-hover: #7d4c28;
+  --accent-subtle: #f4e6d8;
+  --accent-text: #7a4a25;
+  --on-accent: #ffffff;
+
+  --success: #556d3c;
+  --success-subtle: #ebf0e0;
+  --warning: #8c601b;
+  --warning-subtle: #f7eeda;
+  --danger: #9f4739;
+  --danger-subtle: #f8e7e2;
+  --info: #456570;
+  --info-subtle: #e8eff1;
+
+  --shadow-sm: 0 1px 2px rgba(74, 55, 33, 0.07);
+  --shadow-md: 0 2px 10px rgba(74, 55, 33, 0.09);
+  --shadow-lg: 0 10px 32px rgba(74, 55, 33, 0.12);
+
+  --skeleton-base: #ece1cf;
+  --skeleton-shine: #f8f2e7;
+}
+
+/* ==========================================================================
+   6. HIGH_CONTRAST — an accessibility theme, not a style.
+
+   Pure black and white, thick borders, no shadows, no decorative colour.
+   Aimed at low vision and at people who find the softer themes hard to read.
+
+   DELIBERATELY EXEMPT FROM THE "MAKE IT SOOTHING" PASS. Every other theme in
+   this file was warmed and de-saturated to feel calmer. Doing that here would
+   destroy the only reason this theme exists. Softening an accessibility theme
+   to make it prettier is a change that helps nobody who uses it and harms
+   everybody who needs it.
+
+   Because it is an accessibility aid, this theme also disables the decorative
+   animations - see the rule at the bottom of the file.
+   ========================================================================== */
+[data-theme='high-contrast'] {
+  color-scheme: light;
+
+  --bg: #ffffff;
+  --bg-subtle: #ffffff;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-sunken: #f0f0f0;
+  --surface-hover: #e8e8e8;
+
+  --text: #000000;
+  --text-muted: #1a1a1a;
+  --text-subtle: #333333;
+  --text-inverse: #ffffff;
+
+  /* Near-black rather than grey: a faint border is invisible to the people
+     who choose this theme, which defeats the point of having one. */
+  --border: #000000;
+  --border-strong: #000000;
+
+  --accent: #00379e;
+  --accent-hover: #002878;
+  --accent-subtle: #e6ecf8;
+  --accent-text: #00379e;
+  --on-accent: #ffffff;
+
+  --success: #00591f;
+  --success-subtle: #e6f2ea;
+  --warning: #6b3a00;
+  --warning-subtle: #f8efe4;
+  --danger: #9b0000;
+  --danger-subtle: #f9e6e6;
+  --info: #00379e;
+  --info-subtle: #e6ecf8;
+
+  /* No shadows: they carry no information and reduce edge definition. */
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+
+  --skeleton-base: #e0e0e0;
+  --skeleton-shine: #f0f0f0;
+
+  /* Mood colours re-derived as a dark-to-light ramp, so they are separable
+     by luminance alone and not by hue. */
+  --mood-1: #000000;
+  --mood-2: #333333;
+  --mood-3: #595959;
+  --mood-4: #808080;
+  --mood-5: #a6a6a6;
+}
+
+/* ==========================================================================
+   Motion preferences
+
+   Two triggers, one result:
+     1. The operating system's "reduce motion" setting.
+     2. Choosing the high-contrast theme, which is an accessibility choice.
+
+   Durations are zeroed rather than animations being removed, so nothing has
+   to change in the components and no transition ends up half-applied.
+   Framer Motion is handled separately in lib/animations.ts, which reads the
+   same OS preference.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0.01ms;
+    --motion-base: 0.01ms;
+    --motion-slow: 0.01ms;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+[data-theme='high-contrast'] {
+  --motion-fast: 0.01ms;
+  --motion-base: 0.01ms;
+  --motion-slow: 0.01ms;
+}

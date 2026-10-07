@@ -1,0 +1,129 @@
+/* ---------------------------------------------------------------------------
+   The practitioner's diary
+   --------------------------------------------------------------------------- */
+.session {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.session__when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.session__who {
+  font-size: var(--text-lg);
+  font-weight: 650;
+  margin: 0;
+}
+
+/* What the patient wrote when booking. Set as a quote rather than body text
+   because it is somebody else's words, and a practitioner scanning their
+   diary should be able to tell at a glance which text is theirs. */
+.session__note {
+  margin: 0;
+  padding: var(--space-3);
+  border-left: 3px solid var(--border-strong);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+}
+
+/* A request that needs a yes or no. Left border rather than a background
+   tint, so it reads as "needs you" without shouting. */
+.session--pending { border-left: 4px solid var(--accent); }
+
+.session--past { background: var(--surface-sunken); }
+
+/* ---------------------------------------------------------------------------
+   The working-hours editor
+   ---------------------------------------------------------------------------
+   One row per block of time. Day, from, to, session length, then a summary
+   and a remove button.
+
+   Uses a grid rather than flex so the columns line up down the whole list -
+   with flex, a row whose day is "Wednesday" would be wider than one whose
+   day is "Monday", and a column of controls that jitters is hard to scan.
+   --------------------------------------------------------------------------- */
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.rule {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1.2fr auto auto;
+  gap: var(--space-3);
+  align-items: end;
+  padding: var(--space-3);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+/* On a narrow screen the six columns become two. Stacking them into one
+   column would make a single row taller than the viewport, at which point
+   the user cannot see the row they are editing and the summary at the same
+   time - and the summary is the whole point of the layout. */
+@media (max-width: 760px) {
+  .rule {
+    grid-template-columns: 1fr 1fr;
+  }
+  .rule__summary,
+  .rule > button {
+    grid-column: span 2;
+  }
+}
+
+/* A line whose times produce no sessions. Marked in colour AND in words in
+   the summary cell, so the reason is never carried by the border alone. */
+.rule--broken {
+  border-color: var(--danger);
+  border-left-width: 4px;
+}
+
+.rule__summary {
+  font-size: var(--text-sm);
+  padding-bottom: var(--space-2);
+}
+
+.rule__error {
+  color: var(--danger);
+  font-weight: 650;
+  font-size: var(--text-sm);
+}
+
+/* ---------------------------------------------------------------------------
+   Registration facts on the profile page
+   ---------------------------------------------------------------------------
+   Reuses the definition-list layout from the applications screen. Declared
+   here too rather than imported, because a page should not depend on another
+   page's stylesheet - if the applications screen were deleted this one would
+   silently lose its layout.
+   --------------------------------------------------------------------------- */
+.application__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+
+.application__facts dt {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 650;
+  color: var(--text-subtle);
+  margin-bottom: var(--space-1);
+}
+
+.application__facts dd {
+  margin: 0;
+  font-size: var(--text-sm);
+}

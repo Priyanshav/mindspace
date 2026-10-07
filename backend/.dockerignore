@@ -1,0 +1,22 @@
+# Files that must not be copied into the build context.
+#
+# Two reasons this file matters. First speed: without it, Docker uploads
+# target/ (hundreds of MB of compiled output) to the daemon before the build
+# even starts. Second correctness: a local target/ directory copied in would
+# shadow the freshly compiled classes, so the image could contain a build from
+# a different commit.
+
+target/
+local-uploads/
+*.log
+
+# Never bake real credentials into an image. An image is not a secret: anyone
+# who can pull it can read every layer, including deleted files.
+.env
+.env.*
+!.env.example
+
+.idea/
+*.iml
+.vscode/
+.DS_Store
