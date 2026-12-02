@@ -21,6 +21,7 @@ public class MindSpaceApplication {
     public static void main(String[] args) {
         DotenvLoader.loadIfPresent();
         DotenvLoader.normalizeDatabaseUrl();
+        DotenvLoader.normalizeServiceUrls();
         SpringApplication.run(MindSpaceApplication.class, args);
     }
 }

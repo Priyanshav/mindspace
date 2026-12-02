@@ -126,6 +126,68 @@ final class DotenvLoader {
         }
     }
 
+    /**
+     * Ensures origin/base URL environment variables supplied as bare hostnames
+     * (such as Render's {@code fromService.property: host}) include an
+     * {@code https://} scheme before Spring Security CORS or URL builders read them.
+     */
+    static void normalizeServiceUrls() {
+        normalizeUrlProperty("FRONTEND_BASE_URL", "mindspace.frontend-base-url", false);
+        normalizeUrlProperty("STORAGE_PUBLIC_BASE_URL", "mindspace.storage.public-base-url", false);
+        normalizeUrlProperty("ALLOWED_ORIGINS", "mindspace.security.allowed-origins", true);
+    }
+
+    private static void normalizeUrlProperty(String envKey, String springProp, boolean commaSeparated) {
+        if (System.getProperty(springProp) != null) {
+            return;
+        }
+        String raw = System.getenv(envKey);
+        if (raw == null || raw.isBlank()) {
+            raw = System.getProperty(envKey);
+        }
+        if (raw == null || raw.isBlank()) {
+            return;
+        }
+        if (!commaSeparated) {
+            String normalized = withSchemeIfMissing(raw);
+            if (!normalized.equals(raw.trim())) {
+                System.setProperty(springProp, normalized);
+            }
+            return;
+        }
+        String[] parts = raw.split(",");
+        StringBuilder joined = new StringBuilder();
+        boolean changed = false;
+        for (String part : parts) {
+            String trimmed = part.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            String normalized = withSchemeIfMissing(trimmed);
+            if (!normalized.equals(trimmed)) {
+                changed = true;
+            }
+            if (!joined.isEmpty()) {
+                joined.append(',');
+            }
+            joined.append(normalized);
+        }
+        if (changed && !joined.isEmpty()) {
+            System.setProperty(springProp, joined.toString());
+        }
+    }
+
+    private static String withSchemeIfMissing(String value) {
+        String trimmed = value.trim();
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+            return trimmed;
+        }
+        String scheme = (trimmed.startsWith("localhost") || trimmed.startsWith("127.0.0.1"))
+                ? "http://"
+                : "https://";
+        return scheme + trimmed;
+    }
+
     private static boolean isUnset(String envName, String propName) {
         String env = System.getenv(envName);
         String prop = System.getProperty(envName);

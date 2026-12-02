@@ -15,6 +15,28 @@ class DotenvLoaderTest {
         System.clearProperty("spring.datasource.url");
         System.clearProperty("spring.datasource.username");
         System.clearProperty("spring.datasource.password");
+        System.clearProperty("FRONTEND_BASE_URL");
+        System.clearProperty("STORAGE_PUBLIC_BASE_URL");
+        System.clearProperty("ALLOWED_ORIGINS");
+        System.clearProperty("mindspace.frontend-base-url");
+        System.clearProperty("mindspace.storage.public-base-url");
+        System.clearProperty("mindspace.security.allowed-origins");
+    }
+
+    @Test
+    void addsHttpsSchemeToRenderHostnames() {
+        System.setProperty("FRONTEND_BASE_URL", "mindspace-web.onrender.com");
+        System.setProperty("STORAGE_PUBLIC_BASE_URL", "mindspace-web.onrender.com");
+        System.setProperty("ALLOWED_ORIGINS", "mindspace-web.onrender.com, https://custom.example.com");
+
+        DotenvLoader.normalizeServiceUrls();
+
+        assertThat(System.getProperty("mindspace.frontend-base-url"))
+                .isEqualTo("https://mindspace-web.onrender.com");
+        assertThat(System.getProperty("mindspace.storage.public-base-url"))
+                .isEqualTo("https://mindspace-web.onrender.com");
+        assertThat(System.getProperty("mindspace.security.allowed-origins"))
+                .isEqualTo("https://mindspace-web.onrender.com,https://custom.example.com");
     }
 
     @Test

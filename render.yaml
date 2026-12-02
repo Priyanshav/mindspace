@@ -86,18 +86,18 @@ services:
         fromService:
           name: mindspace-web
           type: web
-          property: url
+          property: host
 
       - key: FRONTEND_BASE_URL
         fromService:
           name: mindspace-web
           type: web
-          property: url
+          property: host
       - key: ALLOWED_ORIGINS
         fromService:
           name: mindspace-web
           type: web
-          property: url
+          property: host
 
       # Optional integrations — empty values activate built-in mock modes.
       - key: STRIPE_SECRET_KEY
