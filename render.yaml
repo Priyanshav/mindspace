@@ -135,7 +135,7 @@ services:
     routes:
       - type: rewrite
         source: /api/*
-        destination: https://mindspace-api.onrender.com/api/*
+        destination: https://mindspace-api-89nm.onrender.com/api/*
 
       - type: rewrite
         source: /*
