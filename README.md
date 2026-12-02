@@ -1,317 +1,251 @@
 # MindSpace
 
-A mental health platform: daily mood tracking, a supportive social feed, guided
-exercises, a video and music library, appointments with verified psychiatrists,
-and an AI support assistant.
+A full-stack mental health platform combining daily mood tracking, a moderated supportive community feed, animated guided exercises, a media library, verified psychiatrist discovery & appointment booking, and an AI support assistant.
 
-Java 21 / Spring Boot 3 on the backend, React 18 / TypeScript / Vite on the
-front. Postgres for everything that matters, Redis for things that do not.
+Built with **Java 21 / Spring Boot 3.4** on the backend, **React 18 / TypeScript / Vite** on the frontend, **PostgreSQL 16** with Flyway migrations for persistence, and **Redis / Valkey** for rate limiting and caching.
 
-**Status: complete and working, not launched.** Everything described below runs.
-The [Not built yet](#not-built-yet) section is not a wish list — it is the list
-of things you would discover the hard way, and the reason this is not open to
-real patients today.
+**Status: live portfolio/academic deployment + complete local stack.** Everything documented below runs locally and on Render (`$0` free tier). See [Not built yet](#not-built-yet) and [LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) for what remains before opening signups to real patients.
 
 ---
 
-## Run it
+## Live Deployment & Links
+
+| Resource | URL | Notes |
+| --- | --- | --- |
+| **Live Web App** | https://mindspace-web-qz4e.onrender.com | Static React SPA on Render CDN with `/api/*` rewrite & strict CSP |
+| **Backend API** | https://mindspace-api-h1y8.onrender.com | Spring Boot 3.4 Docker service (Oregon, `staging` showcase profile) |
+| **Swagger / OpenAPI** | https://mindspace-api-h1y8.onrender.com/swagger-ui/index.html | Interactive API docs (enabled in `dev`/`staging`, disabled in `prod`) |
+| **Health Check** | https://mindspace-api-h1y8.onrender.com/actuator/health | Reports live Postgres & Key-Value status |
+| **GitHub Repository** | https://github.com/Priyanshav/mindspace | Blueprint-synced from `main` via [render.yaml](render.yaml) |
+
+> **Cold-start note:** The live Render services run on Render's free tier (`plan: free`) and spin down after 15 minutes of inactivity. The first request after idle takes ~30–50 seconds while the container wakes up.
+
+### Demo Accounts (Live Showcase & Local Dev)
+
+Seeded automatically by `dev` and `staging` profiles (`classpath:db/demo`). Full details in [TEST_USERS.md](docs/TEST_USERS.md).
+
+| Role | Email | Password | Highlights |
+| --- | --- | --- | --- |
+| **Member (`USER`)** | `patient@mindspace.local` | `PatientDemo!2026` | Pre-logged mood week, streaks, upcoming confirmed booking |
+| **Psychiatrist (`PSYCHIATRIST_VERIFIED`)** | `doctor@mindspace.local` | `DoctorDemo!2026` | Practitioner diary, availability rules, clinical notes |
+| **Moderator (`MODERATOR`)** | `moderator@mindspace.local` | `ModeratorDemo!2026` | Content moderation & safety keyword queues |
+| **Admin (`SUPER_ADMIN`)** | `admin@mindspace.local` | `AdminDemo!2026` | Practitioner application approval & platform controls |
+
+---
+
+## Screenshots & Frontend Walkthrough
+
+The React + TypeScript frontend (`frontend/`, **26 routes** across public, member, practitioner, and staff views) ships with **6 WCAG AA themes** (`Light`, `Dark`, `Teal calm`, `Lavender dusk`, `Warm sand`, `High contrast`) and reduced-motion-aware Framer Motion transitions (`respectMotion()`).
+
+### 1. Landing Page & Authentication
+
+Public entry at `/` and `/login` with instant access to pricing, privacy disclosures, crisis support helplines (always reachable without signing in), and theme switching before login.
+
+![MindSpace Landing Page](docs/screenshots/landing.png)
+
+![MindSpace Sign-In Screen](docs/screenshots/login.png)
+
+### 2. Dashboard & Weekly Mood Graph
+
+The member home (`/app`) and `/app/mood` track daily 1–5 mood check-ins, active streaks, and a Monday–Sunday weekly chart rendered in the **user's own timezone** (`Asia/Kolkata`, `Europe/Berlin`, etc.). Missed days stay visibly hatched instead of connecting over gaps.
+
+![MindSpace Dashboard and Weekly Mood Graph](docs/screenshots/dashboard.png)
+
+### 3. Community Feed, HD Artwork, Lightbox & Comments
+
+The community feed (`/app/feed`) supports public and follower-scoped posts, anonymous posting, image uploads, likes, nested comments, reporting with instant crisis resource intervention, and a full **photo lightbox modal** combining high-resolution imagery with an inline comment thread.
+
+![MindSpace Community Feed](docs/screenshots/feed.png)
+
+![MindSpace Photo Lightbox and Comments Modal](docs/screenshots/feed-lightbox.png)
+
+### 4. Animated Guided Exercises (12 Practices across 5 Categories)
+
+The exercises library (`/app/exercises`) includes **12 official exercises** spanning `Breathing`, `Grounding`, `Thought work`, `Writing`, and `Meditation` with micro-animated card emblems and an interactive `ExerciseAnimator` inside each modal:
+- **Breathing Pacers (`BREATHING`):** `Box breathing` (4-4-4-4 square tracer + orb), `4-7-8 breathing` (4-7-8 concentric breath rings), `Physiological sigh` (double-inhale + long exhale), and `Coherent breathing` (5-5 animated SVG breath wave), all with countdown timers, round counters, and pause/restart controls.
+- **Interactive Guided Steps:** `5-4-3-2-1` grounding, `3-3-3 anchor`, timed `Progressive muscle relaxation`, timed `Two-minute body scan`, `Naming the thought`, `Cognitive defusion` (live drifting-thought visualizer), `Three lines before bed`, and `One-minute gratitude note` with optional private completion reflections.
+
+![MindSpace Guided Exercises Library](docs/screenshots/exercises.png)
+
+![MindSpace Interactive Box Breathing Pacer](docs/screenshots/exercise-pacer.png)
+
+### 5. Verified Psychiatrists & Appointment Booking
+
+Members can browse verified practitioners (`/app/psychiatrists`), inspect registration authority details and multi-currency session fees (`INR ₹`, `USD $`), view live open slots on `/app/psychiatrists/:profileId`, and book video appointments backed by exclusion constraints in PostgreSQL (`V11`).
+
+![MindSpace Verified Psychiatrists Directory](docs/screenshots/psychiatrists.png)
+
+### 6. AI Support Assistant
+
+The assistant screen (`/app/assistant`) connects through `AiChatProvider` to either any OpenAI-compatible model endpoint (such as local **Ollama** `qwen3:4b` or **Groq** `llama-3.3-70b-versatile`) or the transparent `MockAiChatProvider` when no API key is configured. Messages are scanned server-side for crisis signals before replying.
+
+![MindSpace AI Support Assistant](docs/screenshots/assistant.png)
+
+### 7. Settings: Profile Avatar Upload, 6 Themes & Self-Service Account Deletion
+
+Members and practitioners can upload or remove profile photos (`/api/users/me/avatar`), switch across all six persistent colour themes, and permanently delete their account with password confirmation (`DELETE /api/users/me`) on `/app/settings`.
+
+![MindSpace Settings Screen](docs/screenshots/settings.png)
+
+---
+
+## Frontend Routes
+
+| Area | Routes | Highlights |
+| --- | --- | --- |
+| **Public** | `/`, `/pricing`, `/support`, `/terms`, `/privacy`, `/login`, `/signup`, `/forgot-password` | Landing overview, plan tiers, crisis lines, password-reset flow |
+| **Member App** | `/app`, `/app/mood`, `/app/feed`, `/app/exercises`, `/app/library`, `/app/assistant`, `/app/psychiatrists`, `/app/psychiatrists/:profileId`, `/app/appointments`, `/app/notifications`, `/app/settings`, `/app/billing` | Mood graph, social feed + lightbox, 12 animated exercises, video/audio library player, AI chat, booking, avatars, themes, account deletion |
+| **Practitioner** | `/practice/diary`, `/practice/availability`, `/practice/profile` | Upcoming bookings, AES-256-GCM encrypted clinical notes, weekly schedule rules, avatar & fee profile |
+| **Staff** | `/staff/moderation`, `/staff/safety`, `/staff/content`, `/staff/applications` | Flag/report triage, crisis-keyword safety alerts, user media approval, practitioner licence review |
+
+---
+
+## Run Locally
+
+### With Docker Compose
 
 ```bash
-git clone <this repo> && cd mindspace
+git clone https://github.com/Priyanshav/mindspace.git && cd mindspace
 docker compose up
 ```
 
-Then open <http://localhost:3000> and sign in as any account in
-[TEST_USERS.md](docs/TEST_USERS.md).
+Then open <http://localhost:3000> and sign in as any account in [TEST_USERS.md](docs/TEST_USERS.md). Postgres, Redis, MinIO, the API, and nginx start pre-wired.
 
-That is the whole setup. No API keys, no accounts anywhere, no configuration.
-The AI assistant, the payment provider and the object storage all have offline
-implementations that are selected automatically when their credentials are
-absent, and each one logs a warning at startup saying it is a stand-in — so
-nobody has to wonder why the chatbot's replies are canned or why no money
-arrived.
-
-### Without Docker
+### Without Docker (Spring Boot + Vite + Local Postgres/Ollama)
 
 ```bash
-# 1. Postgres 16 and Redis 7 running locally
+# 1. Postgres 16 (and optional Redis / Ollama) running locally
 createdb mindspace
 
-# 2. Backend, on :8080
+# 2. Configure .env at repo root (copy .env.example and set local DB/AI values)
+#    DotenvLoader automatically loads .env before Spring Boot initializes.
+
+# 3. Backend, on :8080
 cd backend
 SPRING_PROFILES_ACTIVE=dev mvn spring-boot:run
 
-# 3. Frontend, on :5173
+# 4. Frontend, on :5173
 cd frontend
 npm install && npm run dev
 ```
 
-The dev profile supplies throwaway keys and seeds the demo accounts. Either
-`http://localhost:5173` or `http://127.0.0.1:5173` works — the development
-CORS allowlist names both spellings, and the two `:3000` equivalents.
+Either `http://localhost:5173` or `http://127.0.0.1:5173` works — the dev CORS allowlist covers both loopback spellings (`:5173` and `:3000`).
 
 ---
 
-## What is here
+## Repository Layout
 
 ```
 mindspace/
-├── backend/                Spring Boot API
+├── backend/                Spring Boot 3.4 API (Java 21)
 │   ├── src/main/java/com/mindspace/
-│   │   ├── common/         errors, crypto, audit, mail, AI, video, safety
-│   │   ├── security/       JWT, RBAC, permission constants
-│   │   ├── auth/           signup, sign-in, tokens, password reset
-│   │   ├── users/          profiles and settings
-│   │   ├── mood/           daily check-ins, the weekly graph, sharing
-│   │   ├── social/         posts, comments, likes, follows, reports
-│   │   ├── moderation/     the moderation queue and actions
-│   │   ├── psychiatrists/  applications, verification, profiles
-│   │   ├── appointments/   availability, booking, clinical notes
-│   │   ├── exercises/      guided exercises, completions, streaks
-│   │   ├── content/        the video and music library, playlists
-│   │   ├── chat/           the AI assistant and crisis detection
-│   │   ├── billing/        plans, subscriptions, the payment webhook
-│   │   ├── media/          uploads and signed URLs
-│   │   └── notifications/  the bell
-│   └── src/main/resources/db/
-│       ├── migration/      22 Flyway migrations + one repeatable
-│       └── demo/           demo accounts, dev and staging only
-├── frontend/               React client, 26 screens
+│   │   ├── DotenvLoader.java   auto-loads .env, normalizes Render postgres:// & host URLs
+│   │   ├── common/             errors, AES-GCM crypto, audit log, mail, AI (Ollama/Groq/Mock), video, safety
+│   │   ├── security/           JWT, RBAC, 47 granular permission constants
+│   │   ├── auth/               signup, sign-in, rotating refresh tokens, password reset
+│   │   ├── users/              avatar upload/removal, profile settings, self-service account deletion
+│   │   ├── mood/               daily check-ins, timezone-aware weekly graph, sharing
+│   │   ├── social/             posts, comments, likes, follows, reports, demo HD media seeder
+│   │   ├── moderation/         moderation queue and audit actions
+│   │   ├── psychiatrists/      applications, licence verification, profiles & avatars
+│   │   ├── appointments/       availability rules, overlap-proof booking, encrypted clinical notes
+│   │   ├── exercises/          12 guided exercises, completions, streaks
+│   │   ├── content/            video & audio library, playlists, signed URL playback
+│   │   ├── chat/               AI support assistant & synchronous crisis detection
+│   │   ├── billing/            plans, subscriptions, Stripe + webhook verification + mock mode
+│   │   ├── media/              S3/R2, PostgreSQL blob store (staging), and local disk storage with signed URLs
+│   │   └── notifications/      unread bell and notification feed
+│   ├── src/main/resources/db/
+│   │   ├── migration/          25 Flyway migrations (V1–V25) + repeatable permission grants
+│   │   └── demo/               demo accounts, HD post artwork, and showcase data (dev/staging only)
+│   └── src/test/java/          JUnit 5 tests (DotenvLoaderTest, SignedUrlStorageTest)
+├── frontend/               React 18 + TypeScript + Vite client (26 routes)
+│   ├── public/boot.js          CSP-safe pre-mount theme loader & service-worker cleanup
+│   ├── src/components/exercises/  ExerciseAnimator (breathing pacers + interactive step guides)
+│   ├── src/components/ui/         AvatarUpload, Modal, Toast, ThemeSwitcher, Skeleton
+│   └── src/pages/                 26 pages across public, member, practitioner, and staff views
 ├── scripts/
-│   ├── api-tests/          the API test suite
-│   ├── browser/            opens every screen as every role
-│   ├── check-*.py          the static checks CI runs
-│   └── parse-java-dtos.py  generates the frontend's types from the Java
-├── docker-compose.yml      the whole stack, locally
-├── render.yaml             the production deployment
-└── docs
+│   ├── api-tests/              end-to-end HTTP API test suite
+│   ├── browser/                Playwright checks across 26 screens x 5 roles & all 6 themes
+│   ├── check-*.py              CI static checks (contracts, nullability, CSS vars, contrast, env, links)
+│   ├── parse-java-dtos.py      validates DTO schemas against OpenAPI
+│   └── emit-types.py           generates frontend/src/lib/types.ts from Java records
+├── docker-compose.yml      local Docker Compose stack
+├── render.yaml             Render Blueprint ($0 free-tier web + API + Postgres + Key-Value)
+└── docs/
+    ├── screenshots/        10 live frontend screenshots
     ├── SECURITY.md         threat model, crypto, what admins cannot do
-    ├── DEPLOYMENT.md       putting it on Render, step by step
-    ├── PRICING.md          the plans and what enforces them
-    ├── TEST_USERS.md       the demo accounts
-    └── LAUNCH_CHECKLIST.md what must be true before real signups
+    ├── DEPLOYMENT.md       deploying to Render, key generation, webhook setup, rollback
+    ├── PRICING.md          plans and feature limit enforcement
+    ├── TEST_USERS.md       demo accounts
+    └── LAUNCH_CHECKLIST.md blockers before opening real signups
 ```
 
 ---
 
-## The bits worth knowing about
+## Architecture Highlights
 
-### The weekly mood graph
+### Roles, Permissions & Privacy Boundaries
+Five roles (`USER`, `PSYCHIATRIST_PENDING`, `PSYCHIATRIST_VERIFIED`, `MODERATOR`, `SUPER_ADMIN`) bundle **47 fine-grained permissions** checked at every endpoint. By design, `SUPER_ADMIN` holds **zero permissions** to read encrypted clinical notes, mood diaries, or private assistant transcripts. See [SECURITY.md](docs/SECURITY.md).
 
-Always Monday to Sunday, always seven columns, in the **user's own timezone**.
-A day with no check-in is drawn as a dashed hatched slot rather than being
-skipped, because "I did not log anything on Thursday" is information — and a
-graph that silently closes the gap tells you a comforting lie about your week.
+### Media Storage Across Environments
+Behind `MediaStorageProvider`:
+- **Production (`prod` with S3/R2):** `S3CompatibleStorageProvider` generates pre-signed object store URLs (`MediaStorageConfiguration` enforces bucket config on boot in `prod`).
+- **Free Render Showcase (`staging` without S3):** `DatabaseStorageProvider` persists uploads and seeded artwork in PostgreSQL (`media_blobs`, `V25`) and serves HMAC-SHA256 signed links via `/api/media/local/...`, surviving ephemeral container sleep/wake cycles at zero storage cost.
+- **Local Dev (`dev` without S3):** `LocalFilesystemStorageProvider` stores files under `./local-uploads` with identical expiring HMAC links.
 
-### Roles and permissions
-
-Five roles: `USER`, `PSYCHIATRIST_PENDING`, `PSYCHIATRIST_VERIFIED`,
-`MODERATOR`, `SUPER_ADMIN`. Permissions are the unit of authorisation — 47 of
-them, in a database table — and roles are just bundles of permissions. Every
-endpoint names a permission, never a role, so changing who can do something is
-a row in a table rather than a redeploy.
-
-`PSYCHIATRIST_PENDING` deserves a mention: an applicant can submit their
-application and read their notifications, and nothing else. They cannot post,
-cannot be booked, and do not appear in search until a human has approved them.
-
-### What a SUPER_ADMIN cannot do
-
-Read a clinical note. Read a mood entry. Read the assistant conversation.
-
-Not "should not" — cannot. There is no permission that grants it, no override
-flag, and no break-glass path. Adding one would take a migration, a new
-permission, and a deliberate change to the service. That is the point: the
-protection is the absence of a mechanism, not a policy document.
-
-The trade-off is real and worth stating: nobody can help a user recover a
-clinical note, and support cannot look at a conversation to debug it. That was
-chosen knowingly. See [SECURITY.md](docs/SECURITY.md).
-
-### Crisis handling
-
-Posts, comments and assistant messages are scanned for crisis language. A match
-raises a flag for the safety queue and shows the user crisis resources
-immediately, in the same response — not after a moderator gets round to it.
-
-The keyword list is a blunt instrument and it is meant to be: it errs towards
-false positives, because the cost of showing a helpline to someone who did not
-need it is much lower than the cost of missing someone who did.
-
-**The helpline numbers must be dialled by a human before launch.** A wrong
-crisis number is worse than none.
-
-### The AI assistant
-
-Behind an `AiChatProvider` interface. The default configuration points at Groq
-because it has a free tier and speaks the OpenAI chat-completions shape;
-nothing in the code depends on that. With no API key you get
-`MockAiChatProvider`, which answers honestly that it is a stand-in rather than
-pretending to be a therapist.
-
-It is a support assistant, not a clinician, and it says so. It has a hard
-instruction to direct anyone in crisis to real help.
+### Crisis Handling
+Posts, comments, and assistant messages are scanned synchronously for crisis language. Any match flags the safety queue and immediately returns verified crisis resources in the same response.
 
 ---
 
 ## Verification
 
-There is a lot of it, and it is worth understanding what each part catches
-because they catch genuinely different things.
+All static checks, build checks, and runtime suites run in [.github/workflows/ci.yml](.github/workflows/ci.yml):
 
 ```bash
-# Static: no database, no build, about 30 seconds
-python3 scripts/check-contract-drift.py     # every constant, in every place it is written
-python3 scripts/check-nullable-docs.py      # nullable fields must say so
-python3 scripts/check-css-variables.py      # no undefined var()
-python3 scripts/check-env-documented.py     # .env.example matches the code
-python3 scripts/check-doc-links.py          # every documentation link resolves
+# Static checks (no database required)
+python3 scripts/check-contract-drift.py
+python3 scripts/check-nullable-docs.py
+python3 scripts/check-css-variables.py
+python3 scripts/check-colour-contrast.py
+python3 scripts/check-test-assertions.py
+python3 scripts/check-env-documented.py
+python3 scripts/check-doc-links.py
+python3 scripts/parse-java-dtos.py
 
-# Against a running stack
-./scripts/api-tests/run-all.sh              # the API, as the app uses it
-cd frontend && npm run check:screens        # 26 screens x 5 roles in a browser
-cd frontend && npm run check:themes         # all six themes define all 58 colours
-./scripts/check-webhook-security.sh          # 11 forged-webhook checks
+# Backend unit tests & Frontend build
+cd backend && mvn test
+cd ../frontend && npm run build
+
+# Full-stack runtime checks
+./scripts/api-tests/run-all.sh
+cd frontend && npm run check:screens
+cd frontend && npm run check:themes
 ```
 
-All of it runs in CI on every push. See
-[.github/workflows/ci.yml](.github/workflows/ci.yml).
-
-### The frontend's types are generated from the Java
-
-`scripts/parse-java-dtos.py` reads the backend's DTO records and writes
-`frontend/src/lib/types.ts`. Not from OpenAPI: springdoc marks almost nothing
-as required, so an OpenAPI-driven generator makes every field nullable, which
-is technically safe and practically useless — you end up with a null check on
-every field and the genuinely nullable ones stop standing out. A Java record
-states the difference exactly (`int` cannot be null; `Integer` is boxed for a
-reason), and for reference types the javadoc is the source of truth.
-
-This was the single most valuable decision in the project. It caught six
-invented or misnamed fields immediately, and the nullability audit built on top
-of it caught eleven more whose types were lying.
-
-**If you change a DTO, regenerate:**
-
-```bash
-python3 scripts/parse-java-dtos.py && python3 scripts/emit-types.py
-```
-
-CI fails if the committed file is stale.
+**DTO / TypeScript sync:** `scripts/parse-java-dtos.py && scripts/emit-types.py` regenerates `frontend/src/lib/types.ts` directly from Java records and javadoc nullability comments.
 
 ---
 
-## Things that will surprise you
+## Things Worth Knowing
 
-A short list of the non-obvious things, so you find them here rather than at
-2am.
-
-**A browser treats `localhost` and `127.0.0.1` as different origins.** Chrome
-attaches an `Origin` header to same-origin POSTs, so the Vite proxy does *not*
-exempt the app from CORS the way you would expect. The development allowlist
-used to name only `localhost:5173`, so a page served from `127.0.0.1:5173`
-failed sign-in with a 403 "Invalid CORS request" — while every `curl` test
-passed, because curl sends no `Origin`. Worth remembering as a shape: the API
-was correct, the tests were correct, and only a browser using the other
-spelling of the same machine could see it.
-
-The development allowlist now names all four (`localhost` and `127.0.0.1`, on
-`:5173` and `:3000`), so either spelling works. **Production is deliberately
-unchanged.** `application-prod.yml` reads a bare `${ALLOWED_ORIGINS}` with no
-default and the app refuses to start if it is unset, because a permissive
-fallback on a health product is worse than a failed deploy.
-
-**`FIELD_ENCRYPTION_KEY` cannot be rotated.** There is no key-versioning
-scheme. Changing it does not re-encrypt anything; it makes every existing
-clinical note and licence number permanently unreadable. Generate it once,
-write it down somewhere durable, and read
-[SECURITY.md](docs/SECURITY.md#key-management) before touching it.
-
-**Notifications are polled, not pushed.** Once a minute, from `AppShell.tsx`.
-There is no WebSocket, deliberately — see the comment where the starter
-dependency used to be in `backend/pom.xml`.
-
-**`ddl-auto` is `validate` and must stay that way.** Flyway owns the schema. If
-Hibernate were allowed to alter tables, the shape of your database would depend
-on which version of the code started last.
-
-**Migrations are forward-only.** Never edit a migration that has run anywhere —
-Flyway checksums them, and an edit breaks every environment that already
-applied it. `V22__fix_theme_names.sql` exists precisely because editing `V2`
-was not an option.
-
-**The demo accounts cannot exist in production.** `classpath:db/demo` is only
-in the dev and staging Flyway locations. Setting the wrong profile does not
-leak them.
+- **`localhost` vs `127.0.0.1`:** Browsers attach `Origin` headers to same-origin POSTs through Vite's proxy, treating `localhost` and `127.0.0.1` as distinct origins. Local dev allowlists both; production strictly enforces `ALLOWED_ORIGINS`.
+- **`FIELD_ENCRYPTION_KEY` is non-rotatable:** Encrypts clinical notes and licence numbers using AES-256-GCM. Losing or changing it makes encrypted clinical text unreadable. See [SECURITY.md](docs/SECURITY.md#key-management).
+- **Notifications are polled:** `AppShell.tsx` polls unread counts once per minute rather than keeping persistent WebSockets open.
+- **Forward-only schema:** Hibernate runs with `ddl-auto: validate`; Flyway owns every table (`V1`–`V25` + `R__role_permission_grants.sql`).
 
 ---
 
-## Not built yet
+## Not Built Yet
 
-Listed plainly, because a feature that half exists is worse than one that does
-not, and because most of these matter for launch.
+Honest list of gaps before real-patient launch (also tracked in [LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md)):
 
-**No real email.** `LoggingMailProvider` is the only implementation. Password
-reset and email verification links are written to the application log and
-delivered to nobody. `MAIL_PROVIDER` has no default in the production profile,
-so shipping without email has to be typed out rather than happening by
-accident — but it is still the single biggest blocker to opening signups.
-
-**No JUnit tests.** `backend/src/test` is empty. Verification is the API suite,
-the browser checks and the static checks described above. That combination
-found every bug in this project's history, including several that unit tests
-would have missed because each class was behaving exactly as written. What it
-does not give you is fast feedback on one function, or a net that runs without
-a database.
-
-**No licence-register integration.** Practitioner verification is entirely
-manual: a human reads the licence number, checks it against the public
-register, and ticks a box that says they did. The review screen says so and
-requires the confirmation explicitly. Nothing automated validates that a
-psychiatrist is a psychiatrist.
-
-**No automated media classification.** Nothing checks an upload for nudity,
-violence or self-harm content. The content review screen tells the reviewer
-they are the only check, because they are.
-
-**No virus scanning.** `virusScanStatus` exists on every asset and is set to
-`SKIPPED`. The column is there so that adding a scanner later does not need a
-migration; today it scans nothing.
-
-**No video transcoding.** `transcodeStatus` stays `PENDING` forever. Uploaded
-video is served as uploaded, so a 4K phone video is streamed to a phone as 4K.
-The Redis queue and the worker profile exist; the FFmpeg worker does not.
-
-**No direct messaging.** The tables are in `V19`. Nothing reads or writes them.
-
-**No self-service account deletion.** The permission `account:delete:own`
-exists and the settings screen states plainly that deletion is by request. For
-a platform holding health data this is a genuine gap, not a nicety —
-see [LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md).
-
-**No automated practitioner payouts.** Completed appointments record what is
-owed and the platform fee. No money moves. Somebody pays practitioners by hand.
-
-**Saving posts and following people have no UI.** Both endpoints work and are
-tested; no button calls them.
-
-**Report reasons are not validated server-side.** The list of reason codes
-lives only in `FeedPage.tsx`. The API accepts any string.
-
-**Mood factors and tags are not implemented.** Check-ins have a score and a
-note.
-
-**Terms of Service and Privacy Policy are placeholder text.** Both pages carry
-a visible draft warning, and `TermsPage.tsx` lists the specific gaps: who the
-data controller is, the GDPR Article 9 basis for processing health data,
-whether any of this is a regulated medical device, practitioner liability,
-consumer law, and HIPAA if it ever touches the US. **This needs a lawyer before
-one real person signs up.**
-
-**Public Jitsi rooms are not adequate for clinical sessions.** Anyone who
-guesses the room name can join, and no data processing agreement exists.
-Documented in `JitsiVideoCallProvider`. Production needs self-hosted Jitsi with
-JWT auth, or a provider who will sign a DPA.
+- **Real SMTP/transactional email:** `LoggingMailProvider` writes verification/reset links to logs rather than sending emails.
+- **Automated licence verification & media safety classification:** Practitioner licences and uploaded images rely on human review in `/staff`.
+- **Virus scanning & FFmpeg video transcoding:** `virusScanStatus` defaults to `SKIPPED` and `transcodeStatus` stays `PENDING`; uploaded videos stream as uploaded.
+- **Direct messaging UI & automated payouts:** Schema tables exist (`V19`, payouts table), while live 1:1 messaging UI and Stripe Connect transfers are unimplemented.
+- **Legal review & private Jitsi:** Terms/Privacy pages display draft notices, and video rooms use public `meet.jit.si` rather than self-hosted JWT-authenticated Jitsi.
 
 ---
 
@@ -319,12 +253,12 @@ JWT auth, or a provider who will sign a DPA.
 
 | Document | What is in it |
 | --- | --- |
-| [SECURITY.md](docs/SECURITY.md) | Threat model, password and token handling, encryption at rest, what administrators cannot do, and the reporting path |
-| [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Deploying to Render, generating keys, configuring the payment webhook, rollback |
-| [PRICING.md](docs/PRICING.md) | The plans, what each limit is, and where it is enforced |
-| [TEST_USERS.md](docs/TEST_USERS.md) | The demo accounts and what each one is set up to show |
-| [LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) | What must be true before real signups, with the blockers named |
-| [BUGS_FOUND.md](docs/BUGS_FOUND.md) | Every bug found while building this, what caused it, and what now prevents it |
+| [SECURITY.md](docs/SECURITY.md) | Threat model, password & token handling, AES-GCM encryption, admin boundaries |
+| [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Render Blueprint deployment, key generation, payment webhooks, rollback |
+| [PRICING.md](docs/PRICING.md) | Subscription plans, feature limits, and enforcement points |
+| [TEST_USERS.md](docs/TEST_USERS.md) | Demo accounts and seeded sample scenarios |
+| [LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) | Production readiness blockers before opening real signups |
+| [BUGS_FOUND.md](docs/BUGS_FOUND.md) | Historical bugs caught during development and the checks preventing regressions |
 
 ---
 
