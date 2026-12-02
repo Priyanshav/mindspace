@@ -85,21 +85,12 @@ services:
       # Point signed upload URLs at the static frontend origin so /api/* rewrites
       # proxy images & avatars same-origin with zero CORS or external bucket setup.
       - key: STORAGE_PUBLIC_BASE_URL
-        fromService:
-          name: mindspace-web
-          type: web
-          property: host
+        value: https://mindspace-web-qz4e.onrender.com
 
       - key: FRONTEND_BASE_URL
-        fromService:
-          name: mindspace-web
-          type: web
-          property: host
+        value: https://mindspace-web-qz4e.onrender.com
       - key: ALLOWED_ORIGINS
-        fromService:
-          name: mindspace-web
-          type: web
-          property: host
+        value: https://mindspace-web-qz4e.onrender.com
 
       # Optional integrations — empty values activate built-in mock modes.
       - key: STRIPE_SECRET_KEY
