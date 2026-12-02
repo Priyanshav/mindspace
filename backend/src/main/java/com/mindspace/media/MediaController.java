@@ -115,20 +115,20 @@ public class MediaController {
             @RequestParam long expires,
             @RequestParam String signature) {
 
-        if (!(storageProvider instanceof LocalFilesystemStorageProvider local)) {
+        if (!(storageProvider instanceof AbstractSignedUrlStorageProvider signedProvider)) {
             return ResponseEntity.notFound().build();
         }
 
         String storageKey = new String(
                 Base64.getUrlDecoder().decode(encodedKey), StandardCharsets.UTF_8);
 
-        if (!local.isSignatureValid(storageKey, expires, signature)) {
+        if (!signedProvider.isSignatureValid(storageKey, expires, signature)) {
             // 403 rather than 404: the caller had a link, it just is not valid
             // any more, and "this link has expired" is the useful message.
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
 
-        byte[] bytes = local.read(storageKey);
+        byte[] bytes = signedProvider.read(storageKey);
 
         return ResponseEntity.ok()
                 // Content-Disposition attachment for the same reason the real

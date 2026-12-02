@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -36,6 +37,8 @@ public class MediaStorageConfiguration {
     @Bean
     public MediaStorageProvider mediaStorageProvider(
             Environment environment,
+            JdbcTemplate jdbcTemplate,
+            @Value("${mindspace.security.jwt-secret:}") String jwtSecret,
             @Value("${mindspace.storage.local-directory:./local-uploads}") String localDirectory,
             @Value("${mindspace.storage.local-signing-secret:dev-only-local-signing-secret}")
             String localSigningSecret,
@@ -52,6 +55,7 @@ public class MediaStorageConfiguration {
                 && !bucket.isBlank();
 
         boolean productionProfile = Arrays.asList(environment.getActiveProfiles()).contains("prod");
+        boolean stagingProfile = Arrays.asList(environment.getActiveProfiles()).contains("staging");
 
         if (bucketConfigured) {
             return new S3CompatibleStorageProvider(endpoint, region, accessKey, secretKey, bucket);
@@ -73,6 +77,14 @@ public class MediaStorageConfiguration {
 
                     See DEPLOYMENT.md for how to create an R2 bucket and its token.\
                     """);
+        }
+
+        if (stagingProfile) {
+            String effectiveSecret =
+                    "dev-only-local-signing-secret".equals(localSigningSecret) && !jwtSecret.isBlank()
+                            ? jwtSecret
+                            : localSigningSecret;
+            return new DatabaseStorageProvider(jdbcTemplate, effectiveSecret, publicBaseUrl);
         }
 
         log.warn("No object storage configured. Uploads will go to the local filesystem, "

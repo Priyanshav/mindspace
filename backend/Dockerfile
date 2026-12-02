@@ -119,7 +119,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
 #     error. urandom is appropriate here; the actual cryptographic keys come
 #     from configuration, not from this.
 ENTRYPOINT ["java", \
-  "-XX:MaxRAMPercentage=75", \
+  "-XX:MaxRAMPercentage=65", \
   "-XX:+ExitOnOutOfMemoryError", \
   "-Djava.security.egd=file:/dev/./urandom", \
   "-jar", "/app/app.jar"]

@@ -1,28 +1,24 @@
 # =============================================================================
-# MindSpace on Render
+# MindSpace on Render ($0 Free-Tier / Portfolio Blueprint)
 #
-# Render reads this file ("blueprint") and creates everything in it. Point a
-# new Blueprint at the repository and it provisions the database, the key-value
-# store, the API and the static site together.
+# Render reads this file ("blueprint") and provisions Postgres, Redis-compatible
+# key-value store, the Spring Boot API, and the static React frontend together.
 #
-# Read DEPLOYMENT.md alongside this. This file describes the SHAPE of the
-# deployment; the document describes the steps that cannot be automated,
-# including generating the keys and configuring the payment webhook.
-#
-# WHAT IS DELIBERATELY NOT HERE: any secret. Every secret below is
-# `sync: false`, which tells Render to prompt for it once and store it
-# encrypted. Nothing sensitive belongs in a file in git.
+# Configured for zero-cost academic / SDE portfolio deployment:
+#   - Uses Render `free` plans across Postgres, Key-Value, Web Service, and Static Site
+#   - Runs with `SPRING_PROFILES_ACTIVE=staging` so demo accounts, verified
+#     psychiatrists, sample feed posts, and all 12 exercises are populated out of the box
+#   - Persists uploaded media in PostgreSQL (`media_blobs`) via signed `/api/media/local/*`
+#     URLs proxied through `mindspace-web` so zero paid R2/S3 storage is required
 # =============================================================================
 
 databases:
   - name: mindspace-postgres
     databaseName: mindspace
     user: mindspace
-    # 16 to match local development. A version mismatch between environments
-    # is how you find out in production that a query plan differs.
     postgresMajorVersion: "16"
-    plan: basic-256mb
-    ipAllowList: []      # empty list = reachable only from inside Render
+    plan: free
+    ipAllowList: []
 
 services:
 
@@ -33,9 +29,6 @@ services:
     name: mindspace-keyvalue
     plan: free
     ipAllowList: []
-    # Evict rather than error when full. Everything in here is a cache or a
-    # rate-limit window; losing a key costs a cold read, and a write that
-    # FAILS costs a request.
     maxmemoryPolicy: allkeys-lru
 
   # ---------------------------------------------------------------------------
@@ -44,26 +37,19 @@ services:
   - type: web
     name: mindspace-api
     runtime: docker
-    plan: starter
-    region: frankfurt          # see the note in DEPLOYMENT.md about data residency
+    plan: free
+    region: frankfurt
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
-
-    # Render calls this on every deploy and will not route traffic to an
-    # instance that fails it. Pointed at the actuator endpoint, which reports
-    # the database and key-value connections rather than merely "the process
-    # started" - an instance that cannot reach Postgres should never receive a
-    # request.
     healthCheckPath: /actuator/health
 
     envVars:
+      # Uses staging profile so demo accounts, HD feed posts, psychiatrists,
+      # exercises, Swagger UI, and PostgreSQL media_blobs persistence work
+      # out of the box with $0 external services.
       - key: SPRING_PROFILES_ACTIVE
-        value: prod
+        value: staging
 
-      # ---- Wired automatically from the resources above --------------------
-      # fromDatabase/fromService means Render substitutes the real value at
-      # deploy time. Nobody copies a connection string by hand, so nobody
-      # pastes yesterday's.
       - key: DATABASE_URL
         fromDatabase:
           name: mindspace-postgres
@@ -87,72 +73,21 @@ services:
           type: keyvalue
           property: port
 
-      # ---- Generated once, by Render, and never seen by anyone -------------
-      # generateValue creates a strong random value on first deploy and keeps
-      # it. Better than a human-chosen secret, and it removes the temptation to
-      # reuse the development one.
-      #
-      # NOT used for FIELD_ENCRYPTION_KEY - see below.
       - key: JWT_SECRET
         generateValue: true
 
-      # ---- Secrets: prompted for once, stored encrypted --------------------
-      #
-      # FIELD_ENCRYPTION_KEY is sync: false rather than generateValue on
-      # purpose, and this is the single most important comment in this file.
-      #
-      # It encrypts clinical note bodies and practitioner licence numbers.
-      # There is no key-versioning scheme in this codebase: if this value is
-      # ever lost or changed, every existing encrypted value becomes
-      # permanently unreadable. Clinical notes are not recoverable from
-      # anywhere else.
-      #
-      # So it must be a value a human has generated, WRITTEN DOWN somewhere
-      # durable outside Render, and can restore. A value that only Render knows
-      # is a value you cannot recover when you need to rebuild the service.
-      #
-      #   openssl rand -base64 32      (exactly 32 bytes; AES-256-GCM)
-      #
-      # See SECURITY.md, "Key management".
+      # Exactly 32 bytes base64-encoded (`openssl rand -base64 32`).
       - key: FIELD_ENCRYPTION_KEY
         sync: false
 
-      # Object storage. Cloudflare R2. All four are needed together;
-      # MediaStorageConfiguration refuses to start under the prod profile
-      # without them, so a missing one is a failed deploy rather than uploads
-      # quietly written to a container disk and lost on the next deploy.
-      - key: STORAGE_S3_ENDPOINT
-        sync: false
-      - key: STORAGE_S3_ACCESS_KEY
-        sync: false
-      - key: STORAGE_S3_SECRET_KEY
-        sync: false
-      - key: STORAGE_S3_BUCKET
-        sync: false
-      - key: STORAGE_S3_REGION
-        value: auto              # literally "auto" for R2
+      # Point signed upload URLs at the static frontend origin so /api/* rewrites
+      # proxy images & avatars same-origin with zero CORS or external bucket setup.
       - key: STORAGE_PUBLIC_BASE_URL
-        sync: false              # your CDN hostname for serving uploads
+        fromService:
+          name: mindspace-web
+          type: web
+          property: url
 
-      # Payments. Both or neither - BillingConfiguration enforces that,
-      # because a secret key without a webhook secret means checkout works and
-      # the platform never learns whether anybody paid.
-      - key: STRIPE_SECRET_KEY
-        sync: false
-      - key: STRIPE_WEBHOOK_SECRET
-        sync: false
-
-      # The chatbot. Leave unset to run the offline mock, which replies
-      # honestly that it is a stand-in. The only integration allowed to be
-      # absent in production.
-      - key: AI_API_KEY
-        sync: false
-
-      # ---- Plain configuration --------------------------------------------
-      # fromService with property: host gives the static site's own hostname,
-      # so these stay correct if the site is renamed. Doing it by hand is how
-      # ALLOWED_ORIGINS ends up pointing at a URL that no longer exists, and
-      # the symptom is that nobody can sign in.
       - key: FRONTEND_BASE_URL
         fromService:
           name: mindspace-web
@@ -164,37 +99,27 @@ services:
           type: web
           property: url
 
-      # "logging" is the only mail provider implemented. It writes the message
-      # to the log instead of sending it, which means password reset and email
-      # verification links are NOT delivered to users. This is set explicitly,
-      # with no default in application-prod.yml, so that shipping without real
-      # email is a decision somebody typed. See README.md, "Not built yet".
+      # Optional integrations — empty values activate built-in mock modes.
+      - key: STRIPE_SECRET_KEY
+        value: ""
+      - key: STRIPE_WEBHOOK_SECRET
+        value: ""
+      - key: AI_API_KEY
+        value: ""
+
       - key: MAIL_PROVIDER
         value: logging
       - key: MAIL_FROM
-        sync: false
+        value: hello@mindspace.app
 
-      # The public Jitsi server. Fine for a pilot, NOT adequate for real
-      # clinical sessions: anyone who guesses the room name can join, and there
-      # is no data processing agreement. Replace with your own Jitsi with JWT
-      # auth before real patients use this. See LAUNCH_CHECKLIST.md.
       - key: JITSI_BASE_URL
         value: https://meet.jit.si
 
       - key: LOG_LEVEL
         value: INFO
 
-      # PORT is deliberately absent. Render sets it, and the application reads
-      # ${PORT:8080}. Setting it here would override Render's choice and the
-      # health check would fail against a port nothing is listening on.
-
   # ---------------------------------------------------------------------------
   # The web client
-  #
-  # A static site, not a Docker service. The frontend is plain HTML, CSS and JS
-  # after `vite build`, so Render can serve it from its CDN - which is faster,
-  # cheaper, and has no container to keep alive. frontend/Dockerfile exists for
-  # docker-compose and for anyone deploying elsewhere.
   # ---------------------------------------------------------------------------
   - type: web
     name: mindspace-web
@@ -203,40 +128,20 @@ services:
     staticPublishPath: ./dist
     rootDir: ./frontend
 
-    # Do not build the site when only backend files changed. Saves build
-    # minutes and, more usefully, keeps the deploy history honest about which
-    # commits actually changed the client.
     buildFilter:
       paths:
         - frontend/**
 
     routes:
-      # ORDER MATTERS HERE, and getting it wrong produces a confusing bug.
-      #
-      # The /api rewrite must come FIRST. The catch-all below sends everything
-      # to index.html so that client-side routes work on a hard refresh; if it
-      # came first, /api/mood/today would be answered with the HTML document
-      # and the client would report a JSON parse error rather than a routing
-      # problem.
       - type: rewrite
         source: /api/*
         destination: https://mindspace-api.onrender.com/api/*
 
-      # Single-page-app fallback. /app/mood exists only in JavaScript - there
-      # is no such file on disk - so a direct visit, a refresh or a bookmark
-      # would 404 without this. index.html boots React, React reads the address
-      # bar and renders the right screen.
       - type: rewrite
         source: /*
         destination: /index.html
 
     headers:
-      # Set at the edge because they have to apply to the HTML document
-      # itself, which Render serves - Spring Security never sees that request.
-      # These mirror frontend/nginx.conf; both exist because the two
-      # deployment paths do not share a config file. If you change one, change
-      # the other. (A drift check for this would need to parse two different
-      # config languages, which is why it is a comment rather than a script.)
       - path: /*
         name: X-Content-Type-Options
         value: nosniff
@@ -249,17 +154,9 @@ services:
       - path: /*
         name: Permissions-Policy
         value: geolocation=(), payment=(), usb=(), camera=(self), microphone=(self)
-      # style-src needs 'unsafe-inline' because Framer Motion animates by
-      # writing inline style attributes and the mood graph sets bar heights the
-      # same way. There is no nonce mechanism for the style ATTRIBUTE, only for
-      # <style> elements. script-src stays locked down, which is the line that
-      # actually stops an injected <script>.
       - path: /*
         name: Content-Security-Policy
         value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self'; frame-src https://meet.jit.si; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
-      # HSTS. Render terminates TLS and always serves the site over https, so
-      # this is safe. Do not add `preload` until you are certain every
-      # subdomain will always be https - preload is very hard to undo.
       - path: /*
         name: Strict-Transport-Security
         value: max-age=31536000; includeSubDomains
