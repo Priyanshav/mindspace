@@ -1,9 +1,13 @@
-import { chromium } from 'playwright';
+import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(new URL('../../frontend/package.json', import.meta.url));
+const { chromium } = require('playwright');
 
 // Written next to the repository rather than an absolute sandbox path, so
 // the same script runs locally and on a CI runner. Gitignored.
-const OUT = process.env.SHOTS_DIR ?? new URL('../../shots/', import.meta.url).pathname;
+const OUT = process.env.SHOTS_DIR ?? fileURLToPath(new URL('../../shots/', import.meta.url));
 // Must be localhost, not 127.0.0.1: a browser treats those as different
 // origins, and the backend's dev CORS allowlist names localhost.
 const BASE = process.env.APP_BASE_URL ?? 'http://localhost:5173';

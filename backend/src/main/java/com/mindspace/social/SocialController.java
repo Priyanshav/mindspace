@@ -60,8 +60,10 @@ public class SocialController {
     @GetMapping("/api/feed/public")
     @Operation(summary = "The public feed",
             description = "Public posts only. Readable without signing in.")
-    public ResponseEntity<FeedPage> publicFeed(@RequestParam(defaultValue = "0") int page) {
-        return ResponseEntity.ok(socialService.publicFeed(page));
+    public ResponseEntity<FeedPage> publicFeed(
+            @AuthenticationPrincipal AuthenticatedUser caller,
+            @RequestParam(defaultValue = "0") int page) {
+        return ResponseEntity.ok(socialService.publicFeed(page, caller == null ? null : caller.id()));
     }
 
     @GetMapping("/api/feed")

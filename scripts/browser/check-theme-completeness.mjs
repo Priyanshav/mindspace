@@ -1,6 +1,9 @@
-import { chromium } from 'playwright';
+import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
+
+const require = createRequire(new URL('../../frontend/package.json', import.meta.url));
+const { chromium } = require('playwright');
 
 /*
  * Checks that every theme defines the whole palette.
@@ -118,6 +121,9 @@ const needed = await page.evaluate(() => {
 });
 console.log(`checking ${needed.length} custom properties per theme\n`);
 
+const SHOTS_DIR = process.env.SHOTS_DIR ?? path.join(import.meta.dirname, '../../shots');
+fs.mkdirSync(SHOTS_DIR, { recursive: true });
+
 let anyFailure = false;
 for (const theme of THEMES) {
   await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
@@ -136,7 +142,7 @@ for (const theme of THEMES) {
     return { empty, bg: body.backgroundColor, text: body.color };
   }, { needed });
 
-  await page.screenshot({ path: `/data/shots/theme-${theme}.png`, fullPage: false });
+  await page.screenshot({ path: path.join(SHOTS_DIR, `theme-${theme}.png`), fullPage: false });
 
   const gap = await page.evaluate(() => {
     const el = document.querySelector('.mood-graph__column--missed .mood-graph__empty');

@@ -107,7 +107,7 @@ export function PsychiatristProfilePage() {
     <div className="page page--narrow">
       <header className="card" style={{ marginBottom: 'var(--space-5)' }}>
         <div className="row" style={{ alignItems: 'flex-start', gap: 'var(--space-5)' }}>
-          <Avatar name={practitioner.displayName} size="lg" />
+          <Avatar name={practitioner.displayName} src={practitioner.avatarUrl} size="lg" />
           <div style={{ flex: 1 }}>
             <div className="row row--wrap" style={{ marginBottom: 'var(--space-2)' }}>
               <h1 style={{ fontSize: 'var(--text-2xl)' }}>{practitioner.displayName}</h1>

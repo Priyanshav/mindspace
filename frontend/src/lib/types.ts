@@ -136,6 +136,8 @@ export interface CurrentUserResponse {
   bio: string | null;
   /** id of the avatar image, null if none set */
   avatarMediaId: string | null;
+  /** signed image URL for the avatar, null if none set */
+  avatarUrl: string | null;
   /** IANA zone, decides what "today" means for this user */
   timezone: string;
   /** language preference */
@@ -150,6 +152,15 @@ export interface CurrentUserResponse {
   roles: RoleCode[];
   /** the flat permission set, for individual controls */
   permissions: string[];
+}
+
+/** Confirmation sent when deleting the signed-in user's own account. */
+export interface DeleteAccountRequest {
+  /**
+   * current password to confirm deletion, may be null for accounts created
+   * without a password
+   */
+  password: string | null;
 }
 
 export interface ForgotPasswordRequest {
@@ -241,6 +252,12 @@ export interface TokenResponse {
   roles: RoleCode[];
   permissions: string[];
   emailVerified: boolean;
+}
+
+/** Sets the signed-in user's profile photo. */
+export interface UpdateAvatarRequest {
+  /** an image asset previously uploaded via POST /api/media */
+  mediaAssetId: string;
 }
 
 /**
@@ -422,6 +439,8 @@ export interface CommentResponse {
   authorUsername: string;
   /** their avatar, may be null */
   authorAvatarMediaId: string | null;
+  /** signed image URL for their avatar, may be null */
+  authorAvatarUrl: string | null;
   /** the text */
   body: string;
   /** the comment it replies to, or null */
@@ -515,6 +534,8 @@ export interface PostResponse {
   authorUsername: string;
   /** their avatar, may be null */
   authorAvatarMediaId: string | null;
+  /** signed image URL for their avatar, may be null */
+  authorAvatarUrl: string | null;
   /** shows the verified badge in the feed */
   authorIsPractitioner: boolean;
   /** the text, or null for an image-only post */
@@ -523,6 +544,8 @@ export interface PostResponse {
   visibility: PostVisibility;
   /** attached images in display order */
   mediaAssetIds: string[];
+  /** signed URLs for attached images, in display order */
+  mediaUrls: string[];
   /** total likes */
   likeCount: number;
   /** total comments */
@@ -578,6 +601,8 @@ export interface UserProfileResponse {
   bio: string | null;
   /** their avatar, may be null */
   avatarMediaId: string | null;
+  /** signed image URL for their avatar, may be null */
+  avatarUrl: string | null;
   /** whether to show the verified practitioner badge */
   isPractitioner: boolean;
   /**
@@ -681,6 +706,8 @@ export interface PractitionerResponse {
   username: string;
   /** their photo, may be null */
   avatarMediaId: string | null;
+  /** signed image URL for their photo, may be null */
+  avatarUrl: string | null;
   /** how they describe themselves, or null if they have not written one yet */
   bio: string | null;
   /** what they treat */

@@ -12,6 +12,7 @@ public final class AuditActions {
     public static final String USER_LOCKED_OUT = "USER_LOCKED_OUT";
     public static final String USER_SUSPENDED = "USER_SUSPENDED";
     public static final String USER_REINSTATED = "USER_REINSTATED";
+    public static final String USER_DELETED = "USER_DELETED";
     public static final String ROLE_ASSIGNED = "ROLE_ASSIGNED";
     public static final String ROLE_REVOKED = "ROLE_REVOKED";
     public static final String REFRESH_TOKEN_REUSE_DETECTED = "REFRESH_TOKEN_REUSE_DETECTED";

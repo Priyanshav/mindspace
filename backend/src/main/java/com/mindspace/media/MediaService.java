@@ -281,6 +281,40 @@ public class MediaService {
         return storageProvider.signedUrlFor(asset.getStorageKey(), SIGNED_URL_LIFETIME);
     }
 
+    /**
+     * Resolves a user's avatar asset to a signed URL, or returns null when no
+     * avatar is set or the underlying asset is no longer available.
+     */
+    @Transactional(readOnly = true)
+    public String avatarUrlOrNull(UUID avatarMediaId) {
+        if (avatarMediaId == null) {
+            return null;
+        }
+        try {
+            return signedUrlForAuthorisedAsset(avatarMediaId);
+        } catch (NotFoundException | ForbiddenException ex) {
+            return null;
+        }
+    }
+
+    /**
+     * Confirms that {@code assetId} exists, belongs to {@code ownerUserId}, and
+     * is an image suitable for a profile photo.
+     */
+    @Transactional(readOnly = true)
+    public void requireOwnedImageAsset(UUID ownerUserId, UUID assetId) {
+        MediaAsset asset = mediaAssetRepository.findById(assetId)
+                .filter(existing -> existing.getDeletedAt() == null)
+                .orElseThrow(() -> new NotFoundException("We couldn't find that uploaded photo."));
+
+        if (!asset.getOwnerUserId().equals(ownerUserId)) {
+            throw new NotFoundException("We couldn't find that uploaded photo.");
+        }
+        if (!MediaKind.IMAGE.name().equals(asset.getKind())) {
+            throw new ConflictException("WRONG_MEDIA_KIND", "Your profile photo must be an image.");
+        }
+    }
+
     /** The name of the live storage provider, for the admin panel. */
     public String storageProviderName() {
         return storageProvider.providerName();

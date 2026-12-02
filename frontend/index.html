@@ -7,26 +7,7 @@
     <meta name="description"
       content="Mood tracking, guided exercises, a supportive community and licensed psychiatrists, in one calm place." />
     <link rel="icon" href="/favicon.svg" />
-
-    <!--
-      The theme is applied to <html> before React mounts, by a tiny inline
-      script rather than from React state.
-
-      Why inline: if the theme were applied after mount, every dark-theme user
-      would see a white flash on each page load while the bundle downloads.
-      Reading it here is a few milliseconds and removes the flash entirely.
-    -->
-    <script>
-      (function () {
-        try {
-          var saved = localStorage.getItem('mindspace.theme');
-          if (saved) document.documentElement.setAttribute('data-theme', saved);
-        } catch (e) {
-          /* Private browsing can make localStorage throw. The default theme is
-             already on the element, so there is nothing to recover from. */
-        }
-      })();
-    </script>
+    <script src="/boot.js"></script>
   </head>
   <body>
     <div id="root"></div>

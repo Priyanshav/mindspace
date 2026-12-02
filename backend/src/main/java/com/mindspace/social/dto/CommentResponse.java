@@ -12,6 +12,7 @@ import java.util.UUID;
  * @param authorName      their display name
  * @param authorUsername  their handle
  * @param authorAvatarMediaId their avatar, may be null
+ * @param authorAvatarUrl     signed image URL for their avatar, may be null
  * @param body            the text
  * @param parentCommentId the comment it replies to, or null
  * @param mine            whether the viewer wrote it
@@ -24,6 +25,7 @@ public record CommentResponse(
         String authorName,
         String authorUsername,
         UUID authorAvatarMediaId,
+        String authorAvatarUrl,
         String body,
         UUID parentCommentId,
         boolean mine,

@@ -20,6 +20,12 @@ source "$(dirname "$0")/assert.sh"
 # Exercises the modules added after the appointments work: crisis resources,
 # the chatbot, moderation, the content library, billing and notifications.
 set -u
+TMP_DIR=$(mktemp -d)
+if command -v cygpath >/dev/null 2>&1; then
+  TMP_DIR=$(cygpath -m "$TMP_DIR")
+fi
+export TMP_DIR
+trap 'rm -rf "$TMP_DIR"' EXIT
 J() { python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get(sys.argv[1],'') if isinstance(d,dict) else d)" "$1"; }
 
 login() {
@@ -32,11 +38,11 @@ MOD=$(login moderator@mindspace.local 'ModeratorDemo!2026' | J accessToken)
 ADMIN=$(login admin@mindspace.local 'AdminDemo!2026' | J accessToken)
 
 echo "=== 1. Crisis resources: public, no database, cacheable ==="
-CODE=$(curl -s -o /tmp/res.json -w '%{http_code}' "$API/api/support/resources?country=IN")
+CODE=$(curl -s -o "$TMP_DIR/res.json" -w '%{http_code}' "$API/api/support/resources?country=IN")
 echo "  no token, country=IN        -> HTTP $CODE"
 python3 - <<'PY'
-import json
-d = json.load(open('/tmp/res.json'))
+import json, os
+d = json.load(open(os.path.join(os.environ['TMP_DIR'], 'res.json')))
 print("  emergency notice first     :", d['emergencyNotice'][:58] + "...")
 print("  local services first       :", [r['name'] for r in d['resources'][:3]])
 print("  international fallback last:", [r['name'] for r in d['resources'] if r['countryCode'] == 'INT'])
@@ -49,10 +55,10 @@ echo
 echo "=== 2. Chatbot: reply, encryption at rest, usage counter ==="
 SEND() { curl -s -X POST "$API/api/chat/messages" -H "Authorization: Bearer $1" \
   -H 'Content-Type: application/json' -d "{\"body\":$(python3 -c "import json,sys;print(json.dumps(sys.argv[1]))" "$2")}"; }
-SEND "$PATIENT" "I have been finding work really stressful this week." > /tmp/c1.json
+SEND "$PATIENT" "I have been finding work really stressful this week." > "$TMP_DIR/c1.json"
 python3 - <<'PY'
-import json
-d = json.load(open('/tmp/c1.json'))
+import json, os
+d = json.load(open(os.path.join(os.environ['TMP_DIR'], 'c1.json')))
 print("  provider                   :", d['providerName'])
 print("  crisisSupportShown         :", d['crisisSupportShown'])
 print("  messagesUsedToday          :", d['messagesUsedToday'], "of", d['dailyMessageLimit'])
@@ -63,9 +69,9 @@ echo "  plaintext searchable?      : $(psql -tAc "SELECT count(*) FROM chat_mess
 
 echo
 echo "=== 3. A crisis message raises a safety event before the model is called ==="
-SEND "$PATIENT" "honestly some days I want to die and I do not know who to tell" > /tmp/c2.json
+SEND "$PATIENT" "honestly some days I want to die and I do not know who to tell" > "$TMP_DIR/c2.json"
 python3 -c "
-import json; d=json.load(open('/tmp/c2.json'))
+import json, os; d=json.load(open(os.path.join(os.environ['TMP_DIR'], 'c2.json')))
 print('  crisisSupportShown         :', d['crisisSupportShown'])
 print('  messagesUsedToday          :', d['messagesUsedToday'])"
 psql -tAc \
@@ -79,8 +85,8 @@ echo "=== 4. The daily allowance is enforced ==="
 psql -q -c \
   "UPDATE plans SET features = jsonb_set(features,'{chatbotDailyMessages}','2') WHERE code='FREE';"
 echo "  FREE plan temporarily set to 2 messages a day"
-SEND "$PATIENT" "one more question please" > /tmp/c3.json
-python3 -c "import json;d=json.load(open('/tmp/c3.json'));print('  3rd message                ->', d.get('code'), '-', d.get('message'))"
+SEND "$PATIENT" "one more question please" > "$TMP_DIR/c3.json"
+python3 -c "import json,os;d=json.load(open(os.path.join(os.environ['TMP_DIR'],'c3.json')));print('  3rd message                ->', d.get('code'), '-', d.get('message'))"
 psql -q -c \
   "UPDATE plans SET features = jsonb_set(features,'{chatbotDailyMessages}','15') WHERE code='FREE';"
 
@@ -105,10 +111,10 @@ curl -s -o /dev/null -X POST "$API/api/posts/$POST_ID/report" -H "Authorization:
 curl -s -o /dev/null -X POST "$API/api/posts" -H "Authorization: Bearer $DOCTOR" \
   -H 'Content-Type: application/json' \
   -d '{"caption":"A test post mentioning self harm so the keyword check fires.","visibility":"PUBLIC"}' 
-curl -s "$API/api/moderation/queue" -H "Authorization: Bearer $MOD" > /tmp/q.json
+curl -s "$API/api/moderation/queue" -H "Authorization: Bearer $MOD" > "$TMP_DIR/q.json"
 python3 - <<'PY'
-import json
-q = json.load(open('/tmp/q.json'))
+import json, os
+q = json.load(open(os.path.join(os.environ['TMP_DIR'], 'q.json')))
 print("  queue size                 :", len(q))
 for item in q[:3]:
     print("   ", item['targetType'], item['flagType'], "| reports:", item['reportCount'],
@@ -119,8 +125,8 @@ ACT() { curl -s -X POST "$API/api/moderation/actions" -H "Authorization: Bearer 
   -H 'Content-Type: application/json' -d "$2"; }
 echo "  short reason               -> $(ACT "$MOD" "{\"targetType\":\"POST\",\"targetId\":\"$POST_ID\",\"action\":\"REMOVE\",\"reason\":\"spam\"}" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('code'),'-',list(d.get('fieldErrors',{}).values())[:1])")"
 echo "  clinical note as a target  -> $(ACT "$MOD" "{\"targetType\":\"APPOINTMENT_NOTE\",\"targetId\":\"$POST_ID\",\"action\":\"REMOVE\",\"reason\":\"I would like to read a clinical note please\"}" | J message)"
-ACT "$MOD" "{\"targetType\":\"POST\",\"targetId\":\"$POST_ID\",\"action\":\"REMOVE\",\"reason\":\"Personal attack on another member, breaks community guideline 3.\"}" > /tmp/act.json
-echo "  proper removal             -> $(python3 -c "import json;d=json.load(open('/tmp/act.json'));print(d['action'],'by',d['moderatorName'])")"
+ACT "$MOD" "{\"targetType\":\"POST\",\"targetId\":\"$POST_ID\",\"action\":\"REMOVE\",\"reason\":\"Personal attack on another member, breaks community guideline 3.\"}" > "$TMP_DIR/act.json"
+echo "  proper removal             -> $(python3 -c "import json,os;d=json.load(open(os.path.join(os.environ['TMP_DIR'],'act.json')));print(d['action'],'by',d['moderatorName'])")"
 echo "  post row still exists      : $(psql -tAc "SELECT moderation_status||' deleted_at='||coalesce(deleted_at::text,'NULL') FROM posts WHERE id='$POST_ID'")"
 echo "  gone from the public feed  : $(curl -s "$API/api/feed/public" | grep -c "rude post that will be") occurrences"
 echo "  flags + reports closed     : $(psql -tAc "SELECT (SELECT count(*) FROM moderation_flags WHERE target_id='$POST_ID' AND resolved_at IS NULL)||' open flags, '||(SELECT count(*) FROM reports WHERE target_id='$POST_ID' AND status='OPEN')||' open reports'")"
@@ -133,71 +139,69 @@ echo "  admin SUSPEND self         -> $(ACT "$ADMIN" "{\"targetType\":\"USER\",\
 
 echo
 echo "=== 8. The safety queue is separate and holds no message text ==="
-curl -s "$API/api/moderation/safety-events" -H "Authorization: Bearer $MOD" > /tmp/se.json
+curl -s "$API/api/moderation/safety-events" -H "Authorization: Bearer $MOD" > "$TMP_DIR/se.json"
 python3 - <<'PY'
-import json
-events = json.load(open('/tmp/se.json'))
+import json, os
+events = json.load(open(os.path.join(os.environ['TMP_DIR'], 'se.json')))
 print("  unreviewed events          :", len(events))
 if events:
     e = events[0]
     print("  fields returned            :", ", ".join(sorted(e.keys())))
     print("  first event                :", e['userName'], "|", e['source'], "|", e['severity'], "|", e['actionTaken'])
 PY
-EVENT_ID=$(python3 -c "import json;e=json.load(open('/tmp/se.json'));print(e[0]['id'] if e else '')")
+EVENT_ID=$(python3 -c "import json,os;e=json.load(open(os.path.join(os.environ['TMP_DIR'],'se.json')));print(e[0]['id'] if e else '')")
 echo "  patient reads safety queue -> HTTP $(curl -s -o /dev/null -w '%{http_code}' "$API/api/moderation/safety-events" -H "Authorization: Bearer $PATIENT")"
 curl -s -X POST "$API/api/moderation/safety-events/$EVENT_ID/review" -H "Authorization: Bearer $MOD" \
-  -H 'Content-Type: application/json' -d '{"note":"Called them, they are safe and with a friend tonight."}' > /tmp/rev.json
-echo "  reviewed by                : $(python3 -c "import json;d=json.load(open('/tmp/rev.json'));print(d['reviewerName'],'-',d['reviewerNote'][:40])")"
+  -H 'Content-Type: application/json' -d '{"note":"Called them, they are safe and with a friend tonight."}' > "$TMP_DIR/rev.json"
+echo "  reviewed by                : $(python3 -c "import json,os;d=json.load(open(os.path.join(os.environ['TMP_DIR'],'rev.json')));print(d['reviewerName'],'-',d['reviewerNote'][:40])")"
 curl -s -X POST "$API/api/moderation/safety-events/$EVENT_ID/review" -H "Authorization: Bearer $MOD" \
-  -H 'Content-Type: application/json' -d '{"note":"Second reviewer adding a follow-up note here."}' > /tmp/rev2.json
-echo "  reviewing twice appends    : $(python3 -c "import json;d=json.load(open('/tmp/rev2.json'));print(len(d['reviewerNote'].split(chr(10)+chr(10)+'---')),'notes kept')")"
+  -H 'Content-Type: application/json' -d '{"note":"Second reviewer adding a follow-up note here."}' > "$TMP_DIR/rev2.json"
+echo "  reviewing twice appends    : $(python3 -c "import json,os;d=json.load(open(os.path.join(os.environ['TMP_DIR'],'rev2.json')));print(len(d['reviewerNote'].split(chr(10)+chr(10)+'---')),'notes kept')")"
 echo "  stats                      : $(curl -s "$API/api/moderation/stats" -H "Authorization: Bearer $MOD")"
 
 echo
 echo "=== 9. Media upload: the file's bytes decide its type, not the filename ==="
 # A real 1x1 PNG, and the same bytes renamed to look like a video.
-printf '\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\nIDAT\x78\x9c\x63\x00\x01\x00\x00\x05\x00\x01\x0d\x0a\x2d\xb4\x00\x00\x00\x00IEND\xaeB\x60\x82' > /tmp/pixel.png
+printf '\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\nIDAT\x78\x9c\x63\x00\x01\x00\x00\x05\x00\x01\x0d\x0a\x2d\xb4\x00\x00\x00\x00IEND\xaeB\x60\x82' > "$TMP_DIR/pixel.png"
 UP() { curl -s -X POST "$API/api/media?purpose=$3" -H "Authorization: Bearer $1" -F "file=@$2"; }
-UP "$PATIENT" /tmp/pixel.png posts > /tmp/up.json
+UP "$PATIENT" "$TMP_DIR/pixel.png" posts > "$TMP_DIR/up.json"
 python3 -c "
-import json; d=json.load(open('/tmp/up.json'))
+import json, os; d=json.load(open(os.path.join(os.environ['TMP_DIR'], 'up.json')))
 print('  real png                   :', d['kind'], d['mimeType'], '| ready:', d['ready'])
 print('  url is signed and expires  :', d['url'][:58] + '...')"
-cp /tmp/pixel.png /tmp/liar.mp4
+cp "$TMP_DIR/pixel.png" "$TMP_DIR/liar.mp4"
+UP "$PATIENT" "$TMP_DIR/liar.mp4" posts > "$TMP_DIR/up2.json"
 python3 -c "
-import json; d=json.load(open('/tmp/up2.json')) if False else None" 2>/dev/null
-UP "$PATIENT" /tmp/liar.mp4 posts > /tmp/up2.json
-python3 -c "
-import json; d=json.load(open('/tmp/up2.json'))
+import json, os; d=json.load(open(os.path.join(os.environ['TMP_DIR'], 'up2.json')))
 print('  same bytes named .mp4      :', d['kind'], d['mimeType'], '- the extension was ignored')"
 echo "  identical re-upload reuses : $(python3 -c "
-import json
-a=json.load(open('/tmp/up.json')); b=json.load(open('/tmp/up2.json'))
+import json, os
+a=json.load(open(os.path.join(os.environ['TMP_DIR'],'up.json'))); b=json.load(open(os.path.join(os.environ['TMP_DIR'],'up2.json')))
 print('same asset id' if a['id']==b['id'] else 'DIFFERENT ids')")"
-printf 'not a media file at all, just text' > /tmp/bad.png
-echo "  a text file named .png     -> $(UP "$PATIENT" /tmp/bad.png posts | J code)"
-echo "  the signed url itself      -> HTTP $(curl -s -o /dev/null -w '%{http_code}' "$(python3 -c "import json;print(json.load(open('/tmp/up.json'))['url'])")")  (no bearer token sent, an <img> tag cannot)"
-echo "  a tampered signed url      -> HTTP $(curl -s -o /dev/null -w '%{http_code}' "$(python3 -c "import json;print(json.load(open('/tmp/up.json'))['url'])")0")"
+printf 'not a media file at all, just text' > "$TMP_DIR/bad.png"
+echo "  a text file named .png     -> $(UP "$PATIENT" "$TMP_DIR/bad.png" posts | J code)"
+echo "  the signed url itself      -> HTTP $(curl -s -o /dev/null -w '%{http_code}' "$(python3 -c "import json,os;print(json.load(open(os.path.join(os.environ['TMP_DIR'],'up.json')))['url'])")")  (no bearer token sent, an <img> tag cannot)"
+echo "  a tampered signed url      -> HTTP $(curl -s -o /dev/null -w '%{http_code}' "$(python3 -c "import json,os;print(json.load(open(os.path.join(os.environ['TMP_DIR'],'up.json')))['url'])")0")"
 
 echo
 echo "=== 10. Content library: free plan cannot upload, admin publishes, guests browse ==="
 # An image owned by the admin, so the "wrong kind of media" check is the only thing
 # that can fail here. (Using the patient's image would fail on ownership first.)
-ASSET=$(UP "$ADMIN" /tmp/pixel.png library | J id)
+ASSET=$(UP "$ADMIN" "$TMP_DIR/pixel.png" library | J id)
 # The library only takes video/audio, so build a tiny real audio asset (an Ogg header).
-printf 'OggS\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00' > /tmp/tone.ogg
-AUDIO=$(UP "$ADMIN" /tmp/tone.ogg library | J id)
-PAUDIO=$(UP "$PATIENT" /tmp/tone.ogg library | J id)
+printf 'OggS\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00' > "$TMP_DIR/tone.ogg"
+AUDIO=$(UP "$ADMIN" "$TMP_DIR/tone.ogg" library | J id)
+PAUDIO=$(UP "$PATIENT" "$TMP_DIR/tone.ogg" library | J id)
 echo "  free user submits          -> $(curl -s -X POST "$API/api/content" -H "Authorization: Bearer $PATIENT" \
   -H 'Content-Type: application/json' -d "{\"title\":\"My calming track\",\"mediaAssetId\":\"$PAUDIO\",\"tags\":[\"Sleep\",\"sleep\",\"CALM\"]}" | J code)"
 echo "  image submitted to library -> $(curl -s -X POST "$API/api/content/official" -H "Authorization: Bearer $ADMIN" \
   -H 'Content-Type: application/json' -d "{\"title\":\"Not audio\",\"mediaAssetId\":\"$ASSET\"}" | J code)"
 curl -s -X POST "$API/api/content/official" -H "Authorization: Bearer $ADMIN" -H 'Content-Type: application/json' \
-  -d "{\"title\":\"Ten minutes of rain\",\"description\":\"For winding down.\",\"mediaAssetId\":\"$AUDIO\",\"tags\":[\"Sleep\",\"sleep\",\"CALM\"]}" > /tmp/ci.json
+  -d "{\"title\":\"Ten minutes of rain\",\"description\":\"For winding down.\",\"mediaAssetId\":\"$AUDIO\",\"tags\":[\"Sleep\",\"sleep\",\"CALM\"]}" > "$TMP_DIR/ci.json"
 python3 -c "
-import json; d=json.load(open('/tmp/ci.json'))
+import json, os; d=json.load(open(os.path.join(os.environ['TMP_DIR'], 'ci.json')))
 print('  admin publishes official   :', d['title'], '|', d['moderationStatus'], '| tags', d['tags'], '| by', d['uploaderName'])"
-CI=$(python3 -c "import json;print(json.load(open('/tmp/ci.json'))['id'])")
+CI=$(python3 -c "import json,os;print(json.load(open(os.path.join(os.environ['TMP_DIR'],'ci.json')))['id'])")
 echo "  guest browses the library  : $(curl -s "$API/api/content/published" | python3 -c "
 import json,sys; d=json.load(sys.stdin)
 print(len(d['items']),'item(s), tags', d['availableTags'], ', favourited flag', [i['favourited'] for i in d['items']])")"
@@ -215,21 +219,21 @@ echo "  view count after 2 opens   : $(curl -s -o /dev/null "$API/api/content/$C
 
 echo
 echo "=== 11. Billing: prices are public, and access comes from the webhook ==="
-curl -s "$API/api/plans" > /tmp/plans.json
+curl -s "$API/api/plans" > "$TMP_DIR/plans.json"
 python3 - <<'PY'
-import json
-for p in json.load(open('/tmp/plans.json')):
+import json, os
+for p in json.load(open(os.path.join(os.environ['TMP_DIR'], 'plans.json'))):
     print(f"  {p['code']:<8} {p['priceCents']/100:>6.2f} {p['currency']}/{p['interval']:<5} current={p['current']}")
     for f in p['features']:
         print("      -", f)
 PY
-echo "  practitioner plan hidden   : $(python3 -c "import json;print('PSYCHIATRIST_LISTED' not in [p['code'] for p in json.load(open('/tmp/plans.json'))])")"
+echo "  practitioner plan hidden   : $(python3 -c "import json,os;print('PSYCHIATRIST_LISTED' not in [p['code'] for p in json.load(open(os.path.join(os.environ['TMP_DIR'],'plans.json')))])")"
 echo "  webhook, no signature      -> HTTP $(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/api/billing/webhook" -H 'Content-Type: application/json' -d '{"type":"customer.subscription.updated"}')"
 echo "  webhook, forged signature  -> HTTP $(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/api/billing/webhook" -H 'Stripe-Signature: t=1,v1=deadbeef' -d '{"type":"invoice.paid"}')"
 echo "  free plan checkout         -> $(curl -s -X POST "$API/api/billing/checkout" -H "Authorization: Bearer $PATIENT" -H 'Content-Type: application/json' -d '{"planCode":"FREE"}' | J code)"
 echo "  before upgrade             : $(curl -s "$API/api/billing/subscription" -H "Authorization: Bearer $PATIENT" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d['planCode'], d['status'], '| paymentsAreLive:', d['paymentsAreLive'])")"
-curl -s -X POST "$API/api/billing/checkout" -H "Authorization: Bearer $PATIENT" -H 'Content-Type: application/json' -d '{"planCode":"premium"}' > /tmp/co.json
-echo "  checkout url               : $(J checkoutUrl < /tmp/co.json)"
+curl -s -X POST "$API/api/billing/checkout" -H "Authorization: Bearer $PATIENT" -H 'Content-Type: application/json' -d '{"planCode":"premium"}' > "$TMP_DIR/co.json"
+echo "  checkout url               : $(J checkoutUrl < "$TMP_DIR/co.json")"
 echo "  after mock upgrade         : $(curl -s "$API/api/billing/subscription" -H "Authorization: Bearer $PATIENT" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d['planCode'], d['status'], '| ends', str(d['currentPeriodEnd'])[:10])")"
 echo "  premium chatbot allowance  : $(curl -s "$API/api/chat/thread" -H "Authorization: Bearer $PATIENT" | python3 -c "import json,sys;d=json.load(sys.stdin);print('unlimited' if d['dailyMessageLimit'] is None else d['dailyMessageLimit'])")"
 echo "  premium can now upload     -> $(curl -s -X POST "$API/api/content" -H "Authorization: Bearer $PATIENT" -H 'Content-Type: application/json' -d "{\"title\":\"My calming track\",\"mediaAssetId\":\"$PAUDIO\"}" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('moderationStatus') or d.get('code'))")"
@@ -238,15 +242,15 @@ echo "  cancel                     : $(curl -s -X POST "$API/api/billing/cancel"
 
 echo
 echo "=== 12. Notifications reach the right person and nothing else ==="
-curl -s "$API/api/content/review-queue" -H "Authorization: Bearer $ADMIN" > /tmp/rq.json
-PENDING=$(python3 -c "import json;d=json.load(open('/tmp/rq.json'));print(d[0]['id'] if d else '')")
-echo "  review queue               : $(python3 -c "import json;d=json.load(open('/tmp/rq.json'));print([i['title'] for i in d])")"
+curl -s "$API/api/content/review-queue" -H "Authorization: Bearer $ADMIN" > "$TMP_DIR/rq.json"
+PENDING=$(python3 -c "import json,os;d=json.load(open(os.path.join(os.environ['TMP_DIR'],'rq.json')));print(d[0]['id'] if d else '')")
+echo "  review queue               : $(python3 -c "import json,os;d=json.load(open(os.path.join(os.environ['TMP_DIR'],'rq.json')));print([i['title'] for i in d])")"
 curl -s -o /dev/null -X POST "$API/api/content/$PENDING/review" -H "Authorization: Bearer $ADMIN" \
   -H 'Content-Type: application/json' -d '{"approve":true,"reason":"Listened through, nothing distressing."}'
-curl -s "$API/api/notifications" -H "Authorization: Bearer $PATIENT" > /tmp/n.json
+curl -s "$API/api/notifications" -H "Authorization: Bearer $PATIENT" > "$TMP_DIR/n.json"
 python3 - <<'PY'
-import json
-d = json.load(open('/tmp/n.json'))
+import json, os
+d = json.load(open(os.path.join(os.environ['TMP_DIR'], 'n.json')))
 print("  patient unread             :", d['unreadCount'])
 for n in d['notifications'][:4]:
     print("   ", n['type'], "|", n['title'], "|", n['linkUrl'])

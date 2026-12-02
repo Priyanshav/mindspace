@@ -230,7 +230,7 @@ def parse_record(text, path):
         summary = '\n\n'.join(paragraphs[:2])
 
     return {'name': name, 'fields': fields, 'summary': summary,
-            'path': str(path.relative_to(BACKEND))}
+            'path': path.relative_to(BACKEND).as_posix()}
 
 
 def wrap(text, width, indent):

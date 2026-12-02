@@ -15,10 +15,12 @@ import java.util.UUID;
  * @param authorName     their display name
  * @param authorUsername their handle
  * @param authorAvatarMediaId their avatar, may be null
+ * @param authorAvatarUrl     signed image URL for their avatar, may be null
  * @param authorIsPractitioner shows the verified badge in the feed
  * @param caption        the text, or null for an image-only post
  * @param visibility     PUBLIC, FOLLOWERS or PRIVATE
  * @param mediaAssetIds  attached images in display order
+ * @param mediaUrls      signed URLs for attached images, in display order
  * @param likeCount      total likes
  * @param commentCount   total comments
  * @param likedByMe      whether the viewer has liked it
@@ -35,10 +37,12 @@ public record PostResponse(
         String authorName,
         String authorUsername,
         UUID authorAvatarMediaId,
+        String authorAvatarUrl,
         boolean authorIsPractitioner,
         String caption,
         String visibility,
         List<UUID> mediaAssetIds,
+        List<String> mediaUrls,
         int likeCount,
         int commentCount,
         boolean likedByMe,

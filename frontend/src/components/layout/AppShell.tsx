@@ -105,7 +105,7 @@ export function AppShell() {
 
           {user && (
             <Link to="/app/settings" className="shell__account" aria-label="Your settings">
-              <Avatar name={user.displayName} size="sm" />
+              <Avatar name={user.displayName} src={user.avatarUrl} size="sm" />
               <span className="shell__account-name">{user.displayName}</span>
             </Link>
           )}

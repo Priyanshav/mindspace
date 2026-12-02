@@ -10,6 +10,7 @@ import com.mindspace.common.crypto.TokenHasher;
 import com.mindspace.common.error.ConflictException;
 import com.mindspace.common.error.NotFoundException;
 import com.mindspace.common.mail.MailProvider;
+import com.mindspace.media.MediaService;
 import com.mindspace.security.JwtService;
 import com.mindspace.security.RoleCodes;
 import com.mindspace.users.Role;
@@ -76,6 +77,7 @@ public class AuthService {
     private final AuditLogWriter auditLogWriter;
     private final LoginAttemptService loginAttemptService;
     private final SessionRevoker sessionRevoker;
+    private final MediaService mediaService;
 
     private final String frontendBaseUrl;
     private final long accessTokenMinutes;
@@ -95,6 +97,7 @@ public class AuthService {
                        AuditLogWriter auditLogWriter,
                        LoginAttemptService loginAttemptService,
                        SessionRevoker sessionRevoker,
+                       MediaService mediaService,
                        @Value("${mindspace.frontend-base-url}") String frontendBaseUrl,
                        @Value("${mindspace.security.access-token-minutes:15}") long accessTokenMinutes) {
         this.userRepository = userRepository;
@@ -112,6 +115,7 @@ public class AuthService {
         this.auditLogWriter = auditLogWriter;
         this.loginAttemptService = loginAttemptService;
         this.sessionRevoker = sessionRevoker;
+        this.mediaService = mediaService;
         this.frontendBaseUrl = frontendBaseUrl;
         this.accessTokenMinutes = accessTokenMinutes;
     }
@@ -446,6 +450,7 @@ public class AuthService {
                 user.getDisplayName(),
                 user.getBio(),
                 user.getAvatarMediaId(),
+                mediaService.avatarUrlOrNull(user.getAvatarMediaId()),
                 user.getTimezone(),
                 user.getLocale(),
                 user.isEmailVerified(),

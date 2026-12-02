@@ -35,6 +35,7 @@ import type {
   CrisisResourcesResponse,
   CurrentUserResponse,
   DayAvailability,
+  DeleteAccountRequest,
   ExerciseCompletionResponse,
   ExerciseResponse,
   FavouriteToggleResponse,
@@ -85,6 +86,7 @@ import type {
   TodaysMoodResponse,
   TokenResponse,
   UnreadCountResponse,
+  UpdateAvatarRequest,
   UpdatePractitionerProfileRequest,
   UpdateSettingsRequest,
   UserProfileResponse,
@@ -199,9 +201,9 @@ export const api = {
   social: {
     feed: (page?: number) => request<FeedPage>(`/api/feed${query({ page })}`),
 
-    /** Works signed out, for the marketing pages. */
+    /** Public posts; sends auth if signed in so likedByMe/mine are accurate. */
     publicFeed: (page?: number) =>
-      request<FeedPage>(`/api/feed/public${query({ page })}`, { anonymous: true }),
+      request<FeedPage>(`/api/feed/public${query({ page })}`),
 
     saved: (page?: number) => request<FeedPage>(`/api/feed/saved${query({ page })}`),
 
@@ -570,6 +572,27 @@ export const api = {
         method: 'PATCH',
         body,
       }),
+
+    setAvatar: (mediaAssetId: string) => {
+      const body: UpdateAvatarRequest = { mediaAssetId };
+      return request<CurrentUserResponse>('/api/users/me/avatar', {
+        method: 'PUT',
+        body,
+      });
+    },
+
+    removeAvatar: () =>
+      request<CurrentUserResponse>('/api/users/me/avatar', {
+        method: 'DELETE',
+      }),
+
+    deleteAccount: (password: string) => {
+      const body: DeleteAccountRequest = { password };
+      return request<StatusResponse>('/api/users/me', {
+        method: 'DELETE',
+        body,
+      });
+    },
   },
 
   moderation: {

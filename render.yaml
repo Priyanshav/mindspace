@@ -200,7 +200,7 @@ services:
     name: mindspace-web
     runtime: static
     buildCommand: npm ci && npm run build
-    staticPublishPath: ./frontend/dist
+    staticPublishPath: ./dist
     rootDir: ./frontend
 
     # Do not build the site when only backend files changed. Saves build

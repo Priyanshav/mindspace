@@ -6,6 +6,7 @@ import com.mindspace.common.error.NotFoundException;
 import com.mindspace.common.safety.CrisisKeywordDetector;
 import com.mindspace.common.safety.CrisisLevel;
 import com.mindspace.common.safety.CrisisSignal;
+import com.mindspace.media.MediaService;
 import com.mindspace.moderation.ModerationFlag;
 import com.mindspace.moderation.ModerationFlagRepository;
 import com.mindspace.moderation.Report;
@@ -78,6 +79,7 @@ public class SocialService {
     private final ModerationFlagRepository moderationFlagRepository;
     private final ReportRepository reportRepository;
     private final CrisisKeywordDetector crisisKeywordDetector;
+    private final MediaService mediaService;
 
     public SocialService(PostRepository postRepository,
                          PostMediaRepository postMediaRepository,
@@ -89,7 +91,8 @@ public class SocialService {
                          PsychiatristProfileRepository psychiatristProfileRepository,
                          ModerationFlagRepository moderationFlagRepository,
                          ReportRepository reportRepository,
-                         CrisisKeywordDetector crisisKeywordDetector) {
+                         CrisisKeywordDetector crisisKeywordDetector,
+                         MediaService mediaService) {
         this.postRepository = postRepository;
         this.postMediaRepository = postMediaRepository;
         this.commentRepository = commentRepository;
@@ -101,6 +104,7 @@ public class SocialService {
         this.moderationFlagRepository = moderationFlagRepository;
         this.reportRepository = reportRepository;
         this.crisisKeywordDetector = crisisKeywordDetector;
+        this.mediaService = mediaService;
     }
 
     // -----------------------------------------------------------------------
@@ -192,9 +196,14 @@ public class SocialService {
      */
     @Transactional(readOnly = true)
     public FeedPage publicFeed(int pageNumber) {
+        return publicFeed(pageNumber, null);
+    }
+
+    @Transactional(readOnly = true)
+    public FeedPage publicFeed(int pageNumber, UUID viewerUserId) {
         Page<Post> page = postRepository.findPublicFeed(
                 PageRequest.of(Math.max(pageNumber, 0), FEED_PAGE_SIZE));
-        return toFeedPage(page, null);
+        return toFeedPage(page, viewerUserId);
     }
 
     /** The signed-in user's home feed: their own posts plus those they follow. */
@@ -349,7 +358,8 @@ public class SocialService {
         }
 
         User author = loadUser(authorUserId);
-        return toCommentResponse(comment, author, authorUserId);
+        return toCommentResponse(comment, author, authorUserId,
+                mediaService.avatarUrlOrNull(author.getAvatarMediaId()));
     }
 
     /** A post's comments, oldest first. */
@@ -361,11 +371,16 @@ public class SocialService {
 
         Map<UUID, User> authors = loadUsersById(
                 comments.stream().map(Comment::getAuthorUserId).toList());
+        Map<UUID, String> avatarUrls = resolveAvatarUrls(authors.values());
 
         List<CommentResponse> responses = new ArrayList<>();
         for (Comment comment : comments) {
             User author = authors.get(comment.getAuthorUserId());
-            responses.add(toCommentResponse(comment, author, viewerUserId));
+            responses.add(toCommentResponse(
+                    comment,
+                    author,
+                    viewerUserId,
+                    author == null ? null : avatarUrls.get(author.getAvatarMediaId())));
         }
         return responses;
     }
@@ -444,6 +459,7 @@ public class SocialService {
                 user.getDisplayName(),
                 user.getBio(),
                 user.getAvatarMediaId(),
+                mediaService.avatarUrlOrNull(user.getAvatarMediaId()),
                 isVerifiedPractitioner,
                 isVerifiedPractitioner ? practitioner.get().getId() : null,
                 postRepository.countByAuthorUserIdAndDeletedAtIsNull(user.getId()),
@@ -531,6 +547,7 @@ public class SocialService {
         List<UUID> postIds = posts.stream().map(Post::getId).toList();
 
         Map<UUID, User> authors = loadUsersById(posts.stream().map(Post::getAuthorUserId).toList());
+        Map<UUID, String> avatarUrls = resolveAvatarUrls(authors.values());
         Set<UUID> practitionerUserIds = loadVerifiedPractitionerUserIds(authors.keySet());
         Map<UUID, List<UUID>> mediaByPost = loadMediaByPost(postIds);
 
@@ -545,16 +562,19 @@ public class SocialService {
         List<PostResponse> responses = new ArrayList<>();
         for (Post post : posts) {
             User author = authors.get(post.getAuthorUserId());
+            List<UUID> mediaAssetIds = mediaByPost.getOrDefault(post.getId(), List.of());
             responses.add(new PostResponse(
                     post.getId(),
                     post.getAuthorUserId(),
                     author == null ? "Someone" : author.getDisplayName(),
                     author == null ? "unknown" : author.getUsername(),
                     author == null ? null : author.getAvatarMediaId(),
+                    author == null ? null : avatarUrls.get(author.getAvatarMediaId()),
                     practitionerUserIds.contains(post.getAuthorUserId()),
                     post.getCaption(),
                     post.getVisibility().name(),
-                    mediaByPost.getOrDefault(post.getId(), List.of()),
+                    mediaAssetIds,
+                    resolveMediaUrls(mediaAssetIds),
                     post.getLikeCount(),
                     post.getCommentCount(),
                     likedPostIds.contains(post.getId()),
@@ -605,10 +625,12 @@ public class SocialService {
                 author.getDisplayName(),
                 author.getUsername(),
                 author.getAvatarMediaId(),
+                mediaService.avatarUrlOrNull(author.getAvatarMediaId()),
                 isPractitioner,
                 post.getCaption(),
                 post.getVisibility().name(),
                 mediaIds,
+                resolveMediaUrls(mediaIds),
                 post.getLikeCount(),
                 post.getCommentCount(),
                 liked,
@@ -618,7 +640,8 @@ public class SocialService {
                 signal == null ? CrisisLevel.NONE.name() : signal.level().name());
     }
 
-    private CommentResponse toCommentResponse(Comment comment, User author, UUID viewerUserId) {
+    private CommentResponse toCommentResponse(Comment comment, User author,
+                                            UUID viewerUserId, String authorAvatarUrl) {
         return new CommentResponse(
                 comment.getId(),
                 comment.getPostId(),
@@ -626,10 +649,39 @@ public class SocialService {
                 author == null ? "Someone" : author.getDisplayName(),
                 author == null ? "unknown" : author.getUsername(),
                 author == null ? null : author.getAvatarMediaId(),
+                authorAvatarUrl,
                 comment.getBody(),
                 comment.getParentCommentId(),
                 comment.getAuthorUserId().equals(viewerUserId),
                 comment.getCreatedAt());
+    }
+
+    private Map<UUID, String> resolveAvatarUrls(Iterable<User> users) {
+        Map<UUID, String> urls = new HashMap<>();
+        for (User user : users) {
+            UUID avatarId = user.getAvatarMediaId();
+            if (avatarId != null && !urls.containsKey(avatarId)) {
+                String url = mediaService.avatarUrlOrNull(avatarId);
+                if (url != null) {
+                    urls.put(avatarId, url);
+                }
+            }
+        }
+        return urls;
+    }
+
+    private List<String> resolveMediaUrls(List<UUID> mediaAssetIds) {
+        if (mediaAssetIds == null || mediaAssetIds.isEmpty()) {
+            return List.of();
+        }
+        List<String> urls = new ArrayList<>(mediaAssetIds.size());
+        for (UUID mediaAssetId : mediaAssetIds) {
+            String url = mediaService.avatarUrlOrNull(mediaAssetId);
+            if (url != null) {
+                urls.add(url);
+            }
+        }
+        return urls;
     }
 
     /** Loads many users at once and indexes them by id. */

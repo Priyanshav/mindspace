@@ -1,0 +1,350 @@
+.ex-anim {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.ex-anim__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.ex-anim__eyebrow {
+  font-size: var(--text-xs);
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent-text);
+}
+
+.ex-anim__stats {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Breathing stage ---------------------------------------------------- */
+.ex-breath {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.ex-breath__stage {
+  position: relative;
+  width: 220px;
+  height: 220px;
+  display: grid;
+  place-items: center;
+}
+
+.ex-breath__ring {
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-subtle);
+  background: radial-gradient(circle, var(--accent-subtle) 0%, transparent 72%);
+  pointer-events: none;
+}
+
+.ex-breath__halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px dashed var(--border-strong);
+  pointer-events: none;
+}
+
+.ex-breath__orb {
+  position: relative;
+  width: 126px;
+  height: 126px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-md);
+  text-align: center;
+  padding: var(--space-2);
+  z-index: 2;
+}
+
+.ex-breath__box-svg,
+.ex-breath__wave-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.ex-breath__count {
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ex-breath__phase-label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  margin-top: var(--space-1);
+  letter-spacing: 0.03em;
+}
+
+.ex-breath__cue {
+  font-size: var(--text-base);
+  color: var(--text);
+  text-align: center;
+  max-width: 42ch;
+  min-height: 1.5em;
+  margin: 0;
+}
+
+.ex-breath__phases {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.ex-breath__pill {
+  font-size: var(--text-xs);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  transition: background var(--motion-base) var(--ease-out),
+    border-color var(--motion-base) var(--ease-out),
+    color var(--motion-base) var(--ease-out);
+}
+
+.ex-breath__pill--active {
+  background: var(--accent-subtle);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 650;
+}
+
+/* ---- Guided interactive steps stage ------------------------------------ */
+.ex-guided {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.ex-guided__progress {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(24px, 1fr));
+}
+
+.ex-guided__seg {
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--border);
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  overflow: hidden;
+  position: relative;
+}
+
+.ex-guided__seg-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  transform-origin: left center;
+}
+
+.ex-guided__stage {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
+  min-height: 185px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-4);
+  position: relative;
+  overflow: hidden;
+}
+
+.ex-guided__visual {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.ex-guided__orb-wrap {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.ex-guided__ripple {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--accent-subtle);
+  border: 1px solid var(--accent);
+}
+
+.ex-guided__badge {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: var(--text-sm);
+  z-index: 1;
+}
+
+.ex-guided__step-title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-lg);
+  color: var(--text);
+}
+
+.ex-guided__step-body {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.ex-guided__timer-bar {
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--surface-sunken);
+  overflow: hidden;
+}
+
+.ex-guided__timer-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: var(--radius-full);
+}
+
+.ex-guided__defusion-stream {
+  position: relative;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--info-subtle);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+}
+
+.ex-guided__defusion-thought {
+  font-size: var(--text-sm);
+  font-style: italic;
+  color: var(--text);
+  margin: 0;
+}
+
+.ex-guided__input {
+  width: 100%;
+  min-height: 74px;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  resize: vertical;
+}
+
+.ex-guided__input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ex-anim__controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.ex-anim__done-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--success-subtle);
+  color: var(--success);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* ---- Card micro-animation preview -------------------------------------- */
+.ex-card-visual {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-md);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.ex-card-visual__dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.ex-card-visual__square {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--accent);
+}
+
+.ex-card-visual__bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 16px;
+}
+
+.ex-card-visual__bar {
+  width: 3px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+}

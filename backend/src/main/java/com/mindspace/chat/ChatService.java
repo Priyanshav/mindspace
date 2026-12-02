@@ -167,10 +167,11 @@ public class ChatService {
 
         // 3. Store the user's message, encrypted.
         ChatConversation conversation = findOrCreateConversation(userId);
-        saveMessage(conversation.getId(), ROLE_USER, request.body());
+        ChatMessage savedUserMessage = saveMessage(conversation.getId(), ROLE_USER, request.body());
 
         // 4. Ask the model. This is the step that can fail.
-        String replyText = askTheModel(conversation, request.body(), signal.level());
+        String replyText = askTheModel(
+                conversation, savedUserMessage.getId(), request.body(), signal.level());
 
         // 5. Store the reply and count the message against today's allowance.
         ChatMessage savedReply = saveMessage(conversation.getId(), ROLE_ASSISTANT, replyText);
@@ -196,8 +197,8 @@ public class ChatService {
      *
      * @param crisisLevel the level from the crisis check on this message
      */
-    private String askTheModel(ChatConversation conversation, String newUserMessage,
-                               CrisisLevel crisisLevel) {
+    private String askTheModel(ChatConversation conversation, UUID currentUserMessageId,
+                               String newUserMessage, CrisisLevel crisisLevel) {
 
         List<AiChatMessage> forTheModel = new ArrayList<>();
 
@@ -212,7 +213,11 @@ public class ChatService {
             forTheModel.add(AiChatMessage.system(ChatPrompts.CRISIS_REINFORCEMENT));
         }
 
+        // Skip the just-saved user message here because it is appended once below.
         for (ChatMessage past : recentHistory(conversation)) {
+            if (currentUserMessageId.equals(past.getId())) {
+                continue;
+            }
             String body = decryptOrPlaceholder(past);
             if (ROLE_ASSISTANT.equals(past.getRole())) {
                 forTheModel.add(AiChatMessage.assistant(body));

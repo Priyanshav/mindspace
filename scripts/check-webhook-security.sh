@@ -33,6 +33,14 @@ set -u
 
 cd "$(dirname "$0")/.."
 
+# Windows ships a Microsoft Store stub named python3.exe that fails when run.
+if ! python3 -c "import sys" >/dev/null 2>&1; then
+    if command -v python >/dev/null 2>&1 && python -c "import sys" >/dev/null 2>&1; then
+        python3() { command python "$@"; }
+        export -f python3 2>/dev/null || true
+    fi
+fi
+
 PORT=${WEBHOOK_TEST_PORT:-8098}
 SECRET="whsec_0000000000000000000000000000000000000000"
 LOG=$(mktemp)

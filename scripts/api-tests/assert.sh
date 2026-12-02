@@ -38,6 +38,15 @@
 ASSERT_CHECKS=0
 ASSERT_FAILURES=0
 
+# Windows ships a Microsoft Store stub named python3.exe that fails when run.
+# Fall back to `python` if `python3` does not actually execute Python.
+if ! python3 -c "import sys" >/dev/null 2>&1; then
+    if command -v python >/dev/null 2>&1 && python -c "import sys" >/dev/null 2>&1; then
+        python3() { command python "$@"; }
+        export -f python3 2>/dev/null || true
+    fi
+fi
+
 # Every helper funnels through here, so the counting and the output format
 # live in exactly one place. Called with "yes" or "no" rather than a numeric
 # status because at the call sites below `yes`/`no` reads as what it means.

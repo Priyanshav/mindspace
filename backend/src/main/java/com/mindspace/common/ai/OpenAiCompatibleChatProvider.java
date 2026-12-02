@@ -48,15 +48,19 @@ public class OpenAiCompatibleChatProvider implements AiChatProvider {
      * short enough that a hung provider does not tie up a request thread for
      * minutes.
      */
-    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(20);
+    private static final Duration REMOTE_REQUEST_TIMEOUT = Duration.ofSeconds(20);
+    private static final Duration LOCAL_REQUEST_TIMEOUT = Duration.ofSeconds(120);
 
     /**
      * Caps the reply length.
      *
      * <p>Both to control cost and because a wall of text is not what somebody
-     * in distress needs to read.
+     * in distress needs to read. Local reasoning models (e.g. Qwen3 on Ollama)
+     * spend part of this budget on internal reasoning tokens before emitting
+     * visible content, so local endpoints get a larger budget.
      */
     private static final int MAX_REPLY_TOKENS = 600;
+    private static final int LOCAL_MAX_REPLY_TOKENS = 2048;
 
     /**
      * Lower than a typical default of 1.0.
@@ -72,6 +76,8 @@ public class OpenAiCompatibleChatProvider implements AiChatProvider {
     private final String baseUrl;
     private final String apiKey;
     private final String model;
+    private final Duration requestTimeout;
+    private final int maxTokens;
 
     public OpenAiCompatibleChatProvider(ObjectMapper objectMapper,
                                         String baseUrl,
@@ -81,9 +87,23 @@ public class OpenAiCompatibleChatProvider implements AiChatProvider {
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.apiKey = apiKey;
         this.model = model;
+        boolean local = isLocalEndpoint(this.baseUrl);
+        this.requestTimeout = local ? LOCAL_REQUEST_TIMEOUT : REMOTE_REQUEST_TIMEOUT;
+        this.maxTokens = local ? LOCAL_MAX_REPLY_TOKENS : MAX_REPLY_TOKENS;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
                 .build();
+    }
+
+    private static boolean isLocalEndpoint(String url) {
+        try {
+            String host = URI.create(url).getHost();
+            return "localhost".equalsIgnoreCase(host)
+                    || "127.0.0.1".equals(host)
+                    || "::1".equals(host);
+        } catch (Exception ex) {
+            return false;
+        }
     }
 
     @Override
@@ -94,7 +114,7 @@ public class OpenAiCompatibleChatProvider implements AiChatProvider {
                     .uri(URI.create(baseUrl + "/chat/completions"))
                     .header("Content-Type", "application/json")
                     .header("Authorization", "Bearer " + apiKey)
-                    .timeout(REQUEST_TIMEOUT)
+                    .timeout(requestTimeout)
                     .POST(HttpRequest.BodyPublishers.ofString(buildRequestBody(conversation)))
                     .build();
 
@@ -131,7 +151,7 @@ public class OpenAiCompatibleChatProvider implements AiChatProvider {
         ObjectNode root = objectMapper.createObjectNode();
         root.put("model", model);
         root.put("temperature", TEMPERATURE);
-        root.put("max_tokens", MAX_REPLY_TOKENS);
+        root.put("max_tokens", maxTokens);
 
         ArrayNode messages = root.putArray("messages");
         for (AiChatMessage message : conversation) {
@@ -158,6 +178,12 @@ public class OpenAiCompatibleChatProvider implements AiChatProvider {
         }
 
         String content = choices.get(0).path("message").path("content").asText("");
+        // Strip inline thinking tags if a local reasoning model emits them inside content.
+        content = content.replaceAll("(?s)<think>.*?</think>", "");
+        int closingThink = content.indexOf("</think>");
+        if (closingThink >= 0) {
+            content = content.substring(closingThink + "</think>".length());
+        }
         if (content.isBlank()) {
             throw new AiUnavailableException(
                     "The assistant returned an empty reply. Please try again.");

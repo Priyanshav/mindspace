@@ -15,6 +15,7 @@ import java.util.UUID;
  * @param displayName     their name
  * @param bio             their self-description, may be null
  * @param avatarMediaId   their avatar, may be null
+ * @param avatarUrl       signed image URL for their avatar, may be null
  * @param isPractitioner  whether to show the verified practitioner badge
  * @param psychiatristProfileId their practitioner profile, or null if they are
  *                        not a verified practitioner. Note this is null for a
@@ -33,6 +34,7 @@ public record UserProfileResponse(
         String displayName,
         String bio,
         UUID avatarMediaId,
+        String avatarUrl,
         boolean isPractitioner,
         UUID psychiatristProfileId,
         long postCount,

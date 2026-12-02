@@ -6,9 +6,11 @@
  * themes exists specifically for low vision.
  */
 import { useEffect, useState } from 'react';
+import { ApiError } from '../lib/api';
 import api from '../lib/endpoints';
 import { useAuth } from '../context/AuthContext';
 import { THEMES, useTheme } from '../context/ThemeContext';
+import { AvatarUpload } from '../components/ui/AvatarUpload';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
@@ -22,6 +24,9 @@ export function SettingsPage() {
 
   const [shares, setShares] = useState<MoodShareResponse[]>([]);
   const [confirmSignOutEverywhere, setConfirmSignOutEverywhere] = useState(false);
+  const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   useEffect(() => {
     api.mood.shares()
@@ -52,6 +57,21 @@ export function SettingsPage() {
     }
   }
 
+  async function deleteAccount() {
+    setDeletingAccount(true);
+    try {
+      await api.users.deleteAccount(deletePassword);
+      setConfirmDeleteAccount(false);
+      setDeletePassword('');
+      show('Your account has been deleted.');
+      await signOut();
+    } catch (caught) {
+      show(caught instanceof ApiError ? caught.message : 'We could not delete your account.', 'danger');
+    } finally {
+      setDeletingAccount(false);
+    }
+  }
+
   return (
     <div className="page page--narrow">
       <header className="page-header">
@@ -59,6 +79,15 @@ export function SettingsPage() {
       </header>
 
       <div className="stack stack--loose">
+        {/* ---- Profile & photo ---- */}
+        <section className="card">
+          <h2>Profile</h2>
+          <p className="muted" style={{ margin: 'var(--space-2) 0 var(--space-4)' }}>
+            Add a photo or avatar shown next to your name across the platform.
+          </p>
+          <AvatarUpload />
+        </section>
+
         {/* ---- Theme ---- */}
         <section className="card">
           <h2>Appearance</h2>
@@ -157,18 +186,12 @@ export function SettingsPage() {
           <h2>Leaving</h2>
           <p className="muted" style={{ margin: 'var(--space-2) 0 var(--space-4)' }}>
             You can delete your account on any plan, including the free one,
-            without asking anybody. It removes your check-ins, your posts and
-            your assistant conversations.
+            without asking anybody. It permanently removes your check-ins, your
+            posts, your comments, and your assistant conversations.
           </p>
-          {/* NOT BUILT. Said plainly rather than shown as a button that fails.
-              The API endpoint (account:delete:own) exists as a permission but
-              the flow behind it is not implemented in this build - it is in
-              LAUNCH_CHECKLIST.md as a blocker, because a privacy notice that
-              promises deletion has to be backed by a working button. */}
-          <p className="field__error">
-            Not available in this build. This is a demonstration project and
-            self-service deletion is not implemented yet.
-          </p>
+          <Button variant="danger" onClick={() => setConfirmDeleteAccount(true)}>
+            Delete my account
+          </Button>
         </section>
       </div>
 
@@ -192,6 +215,60 @@ export function SettingsPage() {
           Every device will need to sign in again, including this one. Your
           data is untouched.
         </p>
+      </Modal>
+
+      <Modal
+        open={confirmDeleteAccount}
+        onClose={() => {
+          if (deletingAccount) return;
+          setConfirmDeleteAccount(false);
+          setDeletePassword('');
+        }}
+        title="Delete your account?"
+        size="sm"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              disabled={deletingAccount}
+              onClick={() => {
+                setConfirmDeleteAccount(false);
+                setDeletePassword('');
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              loading={deletingAccount}
+              onClick={() => void deleteAccount()}
+            >
+              Delete permanently
+            </Button>
+          </>
+        }
+      >
+        <div className="stack">
+          <p className="muted">
+            This permanently deletes your mood check-ins, posts, comments, and
+            assistant conversations, and signs you out everywhere. It cannot be
+            undone.
+          </p>
+          <div className="field">
+            <label className="field__label" htmlFor="delete-account-password">
+              Confirm with your current password
+            </label>
+            <input
+              id="delete-account-password"
+              className="input"
+              type="password"
+              value={deletePassword}
+              onChange={(event) => setDeletePassword(event.target.value)}
+              autoComplete="current-password"
+              placeholder="Your password"
+            />
+          </div>
+        </div>
       </Modal>
     </div>
   );

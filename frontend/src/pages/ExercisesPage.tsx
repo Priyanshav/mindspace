@@ -5,11 +5,12 @@
  * which supports a deliberately tiny subset and escapes everything else -
  * see that function for why a markdown library is not used here.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import api from '../lib/endpoints';
-import { cardIn, respectMotion } from '../lib/animations';
+import { cardIn, prefersReducedMotion, respectMotion } from '../lib/animations';
 import { formatMinutes } from '../lib/dates';
+import { ExerciseAnimator, ExerciseCardVisual } from '../components/exercises/ExerciseAnimator';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -105,6 +106,15 @@ export function ExercisesPage() {
   const [filter, setFilter] = useState<ExerciseKind | 'ALL'>('ALL');
   const [open, setOpen] = useState<ExerciseResponse | null>(null);
   const [completing, setCompleting] = useState(false);
+  const sessionRef = useRef<{ elapsedSeconds: number; note: string }>({
+    elapsedSeconds: 0,
+    note: '',
+  });
+  const reduced = prefersReducedMotion();
+
+  const handleSessionUpdate = useCallback((info: { elapsedSeconds: number; note: string }) => {
+    sessionRef.current = info;
+  }, []);
 
   useEffect(() => {
     api.exercises.list()
@@ -125,7 +135,11 @@ export function ExercisesPage() {
   async function markComplete(exercise: ExerciseResponse) {
     setCompleting(true);
     try {
-      const streak = await api.exercises.complete(exercise.id, { durationSeconds: null, privateNote: '' });
+      const { elapsedSeconds, note } = sessionRef.current;
+      const streak = await api.exercises.complete(exercise.id, {
+        durationSeconds: elapsedSeconds > 0 ? elapsedSeconds : null,
+        privateNote: note,
+      });
       setExercises((current) => current.map((candidate) =>
         candidate.id === exercise.id
           ? { ...candidate, completedByMe: true, completionCount: candidate.completionCount + 1 }
@@ -189,7 +203,7 @@ export function ExercisesPage() {
         </div>
       ) : (
         <div className="grid grid--cards">
-          {visible.map((exercise) => (
+          {visible.map((exercise, index) => (
             <motion.button
               type="button"
               className="card exercise"
@@ -197,15 +211,23 @@ export function ExercisesPage() {
               variants={cardIn}
               initial="hidden"
               animate="visible"
-              transition={respectMotion()}
-              onClick={() => setOpen(exercise)}
+              whileHover={reduced ? undefined : { y: -3 }}
+              whileTap={reduced ? undefined : { scale: 0.99 }}
+              transition={respectMotion({ delay: Math.min(index * 0.04, 0.32) })}
+              onClick={() => {
+                sessionRef.current = { elapsedSeconds: 0, note: '' };
+                setOpen(exercise);
+              }}
             >
-              <div className="row row--wrap" style={{ marginBottom: 'var(--space-3)' }}>
-                <Badge tone="accent">{KIND_LABELS[exercise.kind] ?? exercise.kind}</Badge>
-                {exercise.durationMinutes !== null && (
-                  <Badge tone="neutral">{formatMinutes(exercise.durationMinutes)}</Badge>
-                )}
-                {exercise.completedByMe && <Badge tone="success">Done before</Badge>}
+              <div className="exercise__top">
+                <div className="row row--wrap">
+                  <Badge tone="accent">{KIND_LABELS[exercise.kind] ?? exercise.kind}</Badge>
+                  {exercise.durationMinutes !== null && (
+                    <Badge tone="neutral">{formatMinutes(exercise.durationMinutes)}</Badge>
+                  )}
+                  {exercise.completedByMe && <Badge tone="success">Done before</Badge>}
+                </div>
+                <ExerciseCardVisual exercise={exercise} />
               </div>
               <h2 className="exercise__title">{exercise.title}</h2>
               <p className="exercise__summary muted">{exercise.summary}</p>
@@ -236,9 +258,12 @@ export function ExercisesPage() {
         }
       >
         {open && (
-          <div className="prose">
-            <p className="muted">{open.summary}</p>
-            {renderSafeMarkdown(open.bodyMarkdown)}
+          <div>
+            <ExerciseAnimator exercise={open} onSessionUpdate={handleSessionUpdate} />
+            <div className="prose">
+              <p className="muted">{open.summary}</p>
+              {renderSafeMarkdown(open.bodyMarkdown)}
+            </div>
           </div>
         )}
       </Modal>

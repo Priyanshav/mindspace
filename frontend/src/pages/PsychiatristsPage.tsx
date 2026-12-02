@@ -73,7 +73,7 @@ export function PsychiatristsPage() {
               animate="visible"
               transition={respectMotion()}
             >
-              <Avatar name={practitioner.displayName} size="lg" />
+              <Avatar name={practitioner.displayName} src={practitioner.avatarUrl} size="lg" />
 
               <div className="practitioner__main">
                 <div className="row row--wrap" style={{ marginBottom: 'var(--space-2)' }}>

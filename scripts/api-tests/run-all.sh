@@ -61,6 +61,39 @@ set -u
 # would stop the suite at the first thing it is testing.
 cd "$(dirname "$0")"
 
+# Windows ships a Microsoft Store stub named python3.exe that fails when run.
+if ! python3 -c "import sys" >/dev/null 2>&1; then
+    if command -v python >/dev/null 2>&1 && python -c "import sys" >/dev/null 2>&1; then
+        python3() { command python "$@"; }
+        export -f python3 2>/dev/null || true
+    fi
+fi
+
+# When PG* variables are not provided by the caller (e.g. CI or Docker),
+# populate defaults from the repository root .env if present.
+if [ -f "../../.env" ] && [ -z "${PGHOST:-}" ] && [ -z "${PGPORT:-}" ] && [ -z "${PGUSER:-}" ] && [ -z "${PGDATABASE:-}" ]; then
+    eval "$(python3 - <<'PY'
+import pathlib, re, shlex
+env = {}
+for raw in pathlib.Path('../../.env').read_text(encoding='utf-8').splitlines():
+    line = raw.strip()
+    if not line or line.startswith('#') or '=' not in line:
+        continue
+    k, v = line.split('=', 1)
+    env[k.strip()] = v.strip().strip('"').strip("'")
+m = re.match(r'^jdbc:postgresql://([^:/]+)(?::(\d+))?/([^?]+)', env.get('DATABASE_URL', ''))
+if m:
+    print(f"export PGHOST={shlex.quote(m.group(1))}")
+    print(f"export PGPORT={shlex.quote(m.group(2) or '5432')}")
+    print(f"export PGDATABASE={shlex.quote(m.group(3))}")
+if 'DATABASE_USER' in env:
+    print(f"export PGUSER={shlex.quote(env['DATABASE_USER'])}")
+if 'DATABASE_PASSWORD' in env:
+    print(f"export PGPASSWORD={shlex.quote(env['DATABASE_PASSWORD'])}")
+PY
+)"
+fi
+
 API=${API_BASE_URL:-http://127.0.0.1:8080}
 
 echo "Checking the API is up at $API"

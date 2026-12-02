@@ -19,6 +19,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 public class MindSpaceApplication {
     public static void main(String[] args) {
+        DotenvLoader.loadIfPresent();
+        DotenvLoader.normalizeDatabaseUrl();
         SpringApplication.run(MindSpaceApplication.class, args);
     }
 }

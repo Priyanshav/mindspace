@@ -25,7 +25,7 @@ J() { python3 -c "import json,sys;print(json.load(sys.stdin).get(sys.argv[1],'')
 PT=$(tok patient@mindspace.local 'PatientDemo!2026')
 DR=$(tok doctor@mindspace.local 'DoctorDemo!2026')
 AD=$(tok admin@mindspace.local 'AdminDemo!2026')
-PROFILE=$(Q "SELECT id FROM psychiatrist_profiles WHERE verification_status='APPROVED' LIMIT 1;")
+PROFILE=$(Q "SELECT id FROM psychiatrist_profiles WHERE verification_status='APPROVED' ORDER BY id LIMIT 1;")
 
 echo "=== 1. Directory is public and shows no licence number ==="
 curl -s "$API/api/psychiatrists" | python3 -c "

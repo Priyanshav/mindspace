@@ -44,7 +44,25 @@ VALUES
    '$argon2id$v=19$m=16384,t=2,p=1$LnHh5Bh6/72WdDuoqd5iGA$ulbg2SGrW01jooBFmkGI9L6/6MRuIwGy5IiCdCy4epQ',
    'demo_patient', 'Priya',
    'Ordinary member account, with a week of mood history already logged.',
-   'Asia/Kolkata', 'ACTIVE')
+   'Asia/Kolkata', 'ACTIVE'),
+
+  ('d0000000-0000-4000-a000-000000000005', 'rohan.deshmukh@mindspace.local', now(),
+   '$argon2id$v=19$m=16384,t=2,p=1$IeweoPPgY/7RyQj2rK58Zg$ZodmOHdYhezGpq5kzSZmUQ1j+sbgmmNpzJ92UlQZfhU',
+   'dr_deshmukh', 'Dr Rohan Deshmukh',
+   'Psychiatrist focusing on depression, stress, burnout and work-life balance.',
+   'Asia/Kolkata', 'ACTIVE'),
+
+  ('d0000000-0000-4000-a000-000000000006', 'elena.morales@mindspace.local', now(),
+   '$argon2id$v=19$m=16384,t=2,p=1$IeweoPPgY/7RyQj2rK58Zg$ZodmOHdYhezGpq5kzSZmUQ1j+sbgmmNpzJ92UlQZfhU',
+   'dr_morales', 'Dr Elena Morales',
+   'Trauma-informed psychiatrist supporting adults through grief, PTSD and anxiety.',
+   'America/New_York', 'ACTIVE'),
+
+  ('d0000000-0000-4000-a000-000000000007', 'kenji.takahashi@mindspace.local', now(),
+   '$argon2id$v=19$m=16384,t=2,p=1$IeweoPPgY/7RyQj2rK58Zg$ZodmOHdYhezGpq5kzSZmUQ1j+sbgmmNpzJ92UlQZfhU',
+   'dr_takahashi', 'Dr Kenji Takahashi',
+   'Psychiatrist specializing in sleep disorders, panic, OCD and adult ADHD.',
+   'Asia/Tokyo', 'ACTIVE')
 ON CONFLICT (id) DO UPDATE
   SET password_hash = EXCLUDED.password_hash,
       display_name  = EXCLUDED.display_name,
@@ -70,7 +88,10 @@ VALUES
   -- The patient is on the default theme on purpose. It is the account most
   -- screens get looked at through, so the theme most users will actually see
   -- is the one that gets the most accidental review.
-  ('d0000000-0000-4000-a000-000000000004', 'LIGHT')
+  ('d0000000-0000-4000-a000-000000000004', 'LIGHT'),
+  ('d0000000-0000-4000-a000-000000000005', 'TEAL_CALM'),
+  ('d0000000-0000-4000-a000-000000000006', 'LAVENDER_DUSK'),
+  ('d0000000-0000-4000-a000-000000000007', 'LIGHT')
 ON CONFLICT (user_id) DO UPDATE SET theme = EXCLUDED.theme;
 
 -- ---------------------------------------------------------------------------
@@ -85,7 +106,10 @@ FROM (VALUES
         ('d0000000-0000-4000-a000-000000000001'::uuid, 'SUPER_ADMIN'),
         ('d0000000-0000-4000-a000-000000000002'::uuid, 'MODERATOR'),
         ('d0000000-0000-4000-a000-000000000003'::uuid, 'PSYCHIATRIST_VERIFIED'),
-        ('d0000000-0000-4000-a000-000000000004'::uuid, 'USER')
+        ('d0000000-0000-4000-a000-000000000004'::uuid, 'USER'),
+        ('d0000000-0000-4000-a000-000000000005'::uuid, 'PSYCHIATRIST_VERIFIED'),
+        ('d0000000-0000-4000-a000-000000000006'::uuid, 'PSYCHIATRIST_VERIFIED'),
+        ('d0000000-0000-4000-a000-000000000007'::uuid, 'PSYCHIATRIST_VERIFIED')
      ) AS seed(user_id, role_code)
 JOIN users u ON u.id = seed.user_id
 JOIN roles r ON r.code = seed.role_code
@@ -111,7 +135,8 @@ INSERT INTO psychiatrist_profiles (
     specialties, languages, bio, years_experience,
     session_rate_cents, currency, session_minutes, timezone,
     verification_status, verified_at, verified_by_user_id, accepting_new_patients)
-VALUES (
+VALUES
+  (
     'd1000000-0000-4000-a000-000000000001',
     'd0000000-0000-4000-a000-000000000003',
     -- Placeholder. A real licence number is AES-GCM encrypted by the
@@ -123,21 +148,61 @@ VALUES (
     ARRAY['English', 'German'],
     'I work with adults on anxiety, burnout and sleep difficulties. Sessions are 50 minutes.',
     11, 9000, 'EUR', 50, 'Europe/Berlin',
-    'APPROVED', now(), 'd0000000-0000-4000-a000-000000000001', true)
+    'APPROVED', now(), 'd0000000-0000-4000-a000-000000000001', true
+  ),
+  (
+    'd1000000-0000-4000-a000-000000000002',
+    'd0000000-0000-4000-a000-000000000005',
+    'DEMO-NOT-REAL-ENCRYPTED-VALUE-2',
+    'National Medical Commission',
+    ARRAY['depression', 'burnout', 'stress', 'relationships'],
+    ARRAY['English', 'Hindi', 'Marathi'],
+    'I support working adults and students dealing with persistent low mood, stress, and emotional exhaustion. Practical, collaborative care.',
+    9, 250000, 'INR', 50, 'Asia/Kolkata',
+    'APPROVED', now(), 'd0000000-0000-4000-a000-000000000001', true
+  ),
+  (
+    'd1000000-0000-4000-a000-000000000003',
+    'd0000000-0000-4000-a000-000000000006',
+    'DEMO-NOT-REAL-ENCRYPTED-VALUE-3',
+    'American Board of Psychiatry',
+    ARRAY['trauma', 'ptsd', 'anxiety', 'grief'],
+    ARRAY['English', 'Spanish'],
+    'Trauma-informed psychiatric care at your own pace. We focus on feeling safe first, then building steady everyday habits.',
+    14, 14000, 'USD', 50, 'America/New_York',
+    'APPROVED', now(), 'd0000000-0000-4000-a000-000000000001', true
+  ),
+  (
+    'd1000000-0000-4000-a000-000000000004',
+    'd0000000-0000-4000-a000-000000000007',
+    'DEMO-NOT-REAL-ENCRYPTED-VALUE-4',
+    'Japanese Society of Psychiatry',
+    ARRAY['sleep', 'panic', 'ocd', 'adhd'],
+    ARRAY['English', 'Japanese'],
+    'Clear, structured sessions for sleep disruption, panic attacks, OCD, and adult ADHD. Bilingual care in English and Japanese.',
+    8, 11000, 'USD', 45, 'Asia/Tokyo',
+    'APPROVED', now(), 'd0000000-0000-4000-a000-000000000001', true
+  )
 ON CONFLICT (id) DO UPDATE
   SET verification_status = 'APPROVED',
       specialties = EXCLUDED.specialties;
 
--- Weekly availability: Monday to Friday, 09:00-17:00 Berlin time.
+-- Weekly availability: Monday to Friday for each verified practitioner.
 -- day_of_week is 0 = Monday, matching the Monday-first week used everywhere
 -- else in the product.
 INSERT INTO availability_rules (psychiatrist_profile_id, day_of_week, start_time, end_time,
                                 slot_minutes, timezone)
-SELECT 'd1000000-0000-4000-a000-000000000001', day_number, '09:00', '17:00', 50, 'Europe/Berlin'
-FROM generate_series(0, 4) AS day_number
+SELECT p.profile_id, day_number, p.start_t, p.end_t, p.slot_min, p.tz
+FROM (VALUES
+        ('d1000000-0000-4000-a000-000000000001'::uuid, TIME '09:00', TIME '17:00', 50, 'Europe/Berlin'),
+        ('d1000000-0000-4000-a000-000000000002'::uuid, TIME '10:00', TIME '18:00', 50, 'Asia/Kolkata'),
+        ('d1000000-0000-4000-a000-000000000003'::uuid, TIME '09:00', TIME '16:00', 50, 'America/New_York'),
+        ('d1000000-0000-4000-a000-000000000004'::uuid, TIME '10:00', TIME '17:30', 45, 'Asia/Tokyo')
+     ) AS p(profile_id, start_t, end_t, slot_min, tz)
+CROSS JOIN generate_series(0, 4) AS day_number
 WHERE NOT EXISTS (
-  SELECT 1 FROM availability_rules
-  WHERE psychiatrist_profile_id = 'd1000000-0000-4000-a000-000000000001'
+  SELECT 1 FROM availability_rules ar
+  WHERE ar.psychiatrist_profile_id = p.profile_id
 );
 
 -- One upcoming confirmed appointment, so the dashboard is not empty.
@@ -259,7 +324,47 @@ VALUES
   ('Three lines before bed', 'three-lines-before-bed', 'JOURNAL_PROMPT',
    'A very short evening journal, designed to be easy on a bad day.',
    E'Three lines, no more:\n\n1. One thing that happened today.\n2. One thing that was harder than expected.\n3. One thing you are taking into tomorrow.\n\nIf you only manage one line, that still counts.',
-   5, 'BEGINNER', 'OFFICIAL', 'APPROVED', now())
+   5, 'BEGINNER', 'OFFICIAL', 'APPROVED', now()),
+
+  ('4-7-8 breathing', '4-7-8-breathing', 'BREATHING',
+   'A longer exhale pattern to slow your heart rate and ease into rest.',
+   E'## How to do it\n\n1. Breathe in quietly through your nose for 4 counts.\n2. Hold your breath gently for 7 counts.\n3. Breathe out steadily through your mouth for 8 counts.\n\nComplete 4 slow cycles. Let your shoulders drop on every exhale.',
+   4, 'BEGINNER', 'OFFICIAL', 'APPROVED', now()),
+
+  ('Physiological sigh', 'physiological-sigh', 'BREATHING',
+   'A double inhale followed by one long exhale to drop acute tension fast.',
+   E'## How to do it\n\n1. Take a full breath in through your nose.\n2. Without exhaling, take one sharp top-up sip of air through your nose.\n3. Let it all go in one long, unhurried sigh out through your mouth.\n\nEven 3 to 5 sighs can noticeably settle your nervous system.',
+   2, 'BEGINNER', 'OFFICIAL', 'APPROVED', now()),
+
+  ('Coherent breathing', 'coherent-breathing', 'BREATHING',
+   'Equal 5-second inhales and exhales to bring your breath into a steady rhythm.',
+   E'## How to do it\n\n1. Inhale smoothly for 5 seconds, letting your belly soften.\n2. Exhale smoothly for 5 seconds without pausing between breaths.\n\nThink of each breath as a continuous wave moving gently up and down.',
+   5, 'INTERMEDIATE', 'OFFICIAL', 'APPROVED', now()),
+
+  ('Progressive muscle relaxation', 'progressive-muscle-relaxation', 'GUIDED_MEDITATION',
+   'Gently tense and release key muscle groups to notice what letting go feels like.',
+   E'## Step by step\n\n1. Curl your hands into loose fists for 5 seconds, then release completely.\n2. Lift your shoulders toward your ears for 5 seconds, then let them fall.\n3. Unclench your jaw and soften your forehead for 10 seconds.\n4. Press your feet gently into the floor, then let your legs rest heavy.',
+   8, 'BEGINNER', 'OFFICIAL', 'APPROVED', now()),
+
+  ('Two-minute body scan', 'two-minute-body-scan', 'GUIDED_MEDITATION',
+   'A brief, gentle check-in from the top of your head down to your toes.',
+   E'## Moving through the body\n\n1. Notice your forehead, eyes, and jaw — no need to fix anything, just soften.\n2. Feel the rise and fall of your chest and shoulders.\n3. Notice where your hands are resting.\n4. Feel the weight of your feet supported by the floor.',
+   2, 'BEGINNER', 'OFFICIAL', 'APPROVED', now()),
+
+  ('3-3-3 anchor', 'three-three-three-anchor', 'GROUNDING',
+   'A quick sensory reset using sight, sound, and gentle movement.',
+   E'## Look, listen, move\n\n1. Name **3** things you can see right now.\n2. Notice **3** distinct sounds around you.\n3. Gently move **3** parts of your body — roll your ankles, wiggle your fingers, or turn your head.',
+   3, 'BEGINNER', 'OFFICIAL', 'APPROVED', now()),
+
+  ('Cognitive defusion', 'cognitive-defusion', 'CBT_WORKSHEET',
+   'Step back from a sticky worry by noticing the thought as words, not a command.',
+   E'## Create a little distance\n\n1. Write the worrying sentence as it sounds in your head.\n2. Read it back starting with: **I notice I am having the thought that...**\n3. Picture the words drifting past like leaves on a stream.\n4. Choose one small, kind next action you can take right now.',
+   6, 'INTERMEDIATE', 'OFFICIAL', 'APPROVED', now()),
+
+  ('One-minute gratitude note', 'one-minute-gratitude-note', 'JOURNAL_PROMPT',
+   'Notice three small, concrete anchors without forcing positivity.',
+   E'## Three small anchors\n\n1. One small sensory detail that felt nice today (warm tea, sunlight, quiet air).\n2. One person, creature, or thing that made today a little easier.\n3. One kind sentence you can offer yourself right now.',
+   2, 'BEGINNER', 'OFFICIAL', 'APPROVED', now())
 ON CONFLICT (slug) DO NOTHING;
 
 INSERT INTO exercise_tags (exercise_id, tag)
@@ -274,7 +379,23 @@ JOIN (VALUES
         ('five-things-around-you', 'panic'),
         ('five-things-around-you', 'quick'),
         ('three-lines-before-bed', 'sleep'),
-        ('three-lines-before-bed', 'reflection')
+        ('three-lines-before-bed', 'reflection'),
+        ('4-7-8-breathing', 'sleep'),
+        ('4-7-8-breathing', 'anxiety'),
+        ('physiological-sigh', 'panic'),
+        ('physiological-sigh', 'quick'),
+        ('coherent-breathing', 'focus'),
+        ('coherent-breathing', 'calm'),
+        ('progressive-muscle-relaxation', 'tension'),
+        ('progressive-muscle-relaxation', 'sleep'),
+        ('two-minute-body-scan', 'quick'),
+        ('two-minute-body-scan', 'mindfulness'),
+        ('three-three-three-anchor', 'panic'),
+        ('three-three-three-anchor', 'quick'),
+        ('cognitive-defusion', 'overthinking'),
+        ('cognitive-defusion', 'anxiety'),
+        ('one-minute-gratitude-note', 'reflection'),
+        ('one-minute-gratitude-note', 'mood')
      ) AS t(slug, tag) ON t.slug = e.slug
 ON CONFLICT (exercise_id, tag) DO NOTHING;
 
@@ -292,3 +413,13 @@ WHERE u.id::text LIKE 'd0000000-0000-4000-a000-%'
     SELECT 1 FROM subscriptions s
     WHERE s.user_id = u.id AND s.status IN ('TRIALING', 'ACTIVE', 'PAST_DUE')
   );
+
+-- Seeded follows so the demo patient's home feed includes the demo posts
+-- authored by the psychiatrists and owner.
+INSERT INTO follows (follower_user_id, followee_user_id)
+VALUES
+  ('d0000000-0000-4000-a000-000000000004', 'd0000000-0000-4000-a000-000000000005'),
+  ('d0000000-0000-4000-a000-000000000004', 'd0000000-0000-4000-a000-000000000006'),
+  ('d0000000-0000-4000-a000-000000000004', 'd0000000-0000-4000-a000-000000000007'),
+  ('d0000000-0000-4000-a000-000000000004', 'd0000000-0000-4000-a000-000000000001')
+ON CONFLICT (follower_user_id, followee_user_id) DO NOTHING;

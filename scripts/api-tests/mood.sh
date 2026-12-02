@@ -85,7 +85,7 @@ Q "SELECT '  entry_date stored: '||max(entry_date) FROM mood_entries WHERE user_
 
 echo
 echo "=== 5. Sharing: only the patient decides, and revoking really works ==="
-PROFILE=$(Q "SELECT id FROM psychiatrist_profiles LIMIT 1;")
+PROFILE=$(Q "SELECT id FROM psychiatrist_profiles ORDER BY id LIMIT 1;")
 echo -n "  patient's active shares : "
 curl -s "$API/api/mood/shares" -H "Authorization: Bearer $PT" | python3 -c "
 import json,sys;print([s['psychiatristName'] for s in json.load(sys.stdin)])"

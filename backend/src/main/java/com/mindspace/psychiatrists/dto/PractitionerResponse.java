@@ -17,6 +17,7 @@ import java.util.UUID;
  * @param displayName       their name
  * @param username          their handle, linking to their profile
  * @param avatarMediaId     their photo, may be null
+ * @param avatarUrl         signed image URL for their photo, may be null
  * @param bio               how they describe themselves, or null if they have
  *                          not written one yet
  * @param specialties       what they treat
@@ -41,6 +42,7 @@ public record PractitionerResponse(
         String displayName,
         String username,
         UUID avatarMediaId,
+        String avatarUrl,
         String bio,
         List<String> specialties,
         List<String> languages,

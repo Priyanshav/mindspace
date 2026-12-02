@@ -22,6 +22,7 @@ import java.util.UUID;
  * @param displayName       the name shown in the UI
  * @param bio               short self-description, may be null
  * @param avatarMediaId     id of the avatar image, null if none set
+ * @param avatarUrl         signed image URL for the avatar, null if none set
  * @param timezone          IANA zone, decides what "today" means for this user
  * @param locale            language preference
  * @param emailVerified     whether the address has been confirmed
@@ -37,6 +38,7 @@ public record CurrentUserResponse(
         String displayName,
         String bio,
         UUID avatarMediaId,
+        String avatarUrl,
         String timezone,
         String locale,
         boolean emailVerified,

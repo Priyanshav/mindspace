@@ -14,7 +14,7 @@
  *    things here they would not put their name to, and that is the point of
  *    the feature.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ApiError } from '../lib/api';
 import api from '../lib/endpoints';
@@ -27,7 +27,12 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { Modal } from '../components/ui/Modal';
 import { SkeletonGroup, SkeletonPostCard } from '../components/ui/Skeleton';
 import { useToast } from '../components/ui/Toast';
-import type { PostResponse, PostVisibility } from '../lib/types';
+import type {
+  CommentResponse,
+  MediaAssetResponse,
+  PostResponse,
+  PostVisibility,
+} from '../lib/types';
 import './FeedPage.css';
 
 /**
@@ -60,6 +65,7 @@ export function FeedPage() {
   const { show } = useToast();
 
   const [posts, setPosts] = useState<PostResponse[]>([]);
+  const [feedMode, setFeedMode] = useState<'community' | 'following'>('community');
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -67,15 +73,28 @@ export function FeedPage() {
 
   const [draft, setDraft] = useState('');
   const [visibility, setVisibility] = useState<PostVisibility>('PUBLIC');
+  const [attachedImage, setAttachedImage] = useState<MediaAssetResponse | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [posting, setPosting] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   const [reportingPost, setReportingPost] = useState<PostResponse | null>(null);
   const [reportReasonCode, setReportReasonCode] = useState(REPORT_REASONS[0]?.code ?? 'OTHER');
   const [reportDetails, setReportDetails] = useState('');
 
-  const load = useCallback(async (pageNumber: number, append: boolean) => {
+  const [openCommentsFor, setOpenCommentsFor] = useState<Record<string, boolean>>({});
+  const [commentsByPost, setCommentsByPost] = useState<Record<string, CommentResponse[]>>({});
+  const [loadingCommentsFor, setLoadingCommentsFor] = useState<Record<string, boolean>>({});
+  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+  const [postingCommentFor, setPostingCommentFor] = useState<Record<string, boolean>>({});
+
+  const [photoViewer, setPhotoViewer] = useState<{ post: PostResponse; index: number } | null>(null);
+
+  const load = useCallback(async (pageNumber: number, append: boolean, mode: 'community' | 'following' = feedMode) => {
     try {
-      const result = await api.social.feed(pageNumber);
+      const result = mode === 'community'
+        ? await api.social.publicFeed(pageNumber)
+        : await api.social.feed(pageNumber);
       setPosts((current) => (append ? [...current, ...result.posts] : result.posts));
       setHasMore(result.hasMore);
       setPage(result.page);
@@ -85,28 +104,50 @@ export function FeedPage() {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [show]);
+  }, [feedMode, show]);
 
   useEffect(() => {
-    void load(0, false);
-  }, [load]);
+    setLoading(true);
+    void load(0, false, feedMode);
+  }, [feedMode, load]);
+
+  async function attachPhoto(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setUploadingImage(true);
+    try {
+      const uploaded = await api.media.upload(file, 'posts');
+      if (uploaded.kind !== 'IMAGE') {
+        show('Please choose an image file (PNG, JPEG, GIF, or WebP).', 'danger');
+        return;
+      }
+      setAttachedImage(uploaded);
+    } catch (caught) {
+      show(caught instanceof ApiError ? caught.message : 'Could not upload that photo.', 'danger');
+    } finally {
+      setUploadingImage(false);
+    }
+  }
 
   async function submitPost(event: React.FormEvent) {
     event.preventDefault();
     const caption = draft.trim();
-    if (!caption) return;
+    if (!caption && !attachedImage) return;
 
     setPosting(true);
     try {
       const created = await api.social.createPost({
         caption,
         visibility,
-        mediaAssetIds: [],
+        mediaAssetIds: attachedImage ? [attachedImage.id] : [],
       });
       // Straight to the top of the list, so the author sees it worked without
       // hunting for it.
       setPosts((current) => [created, ...current]);
       setDraft('');
+      setAttachedImage(null);
       show('Posted.');
     } catch (caught) {
       show(caught instanceof ApiError ? caught.message : 'That did not post.', 'danger');
@@ -159,6 +200,147 @@ export function FeedPage() {
     }
   }
 
+  async function loadComments(postId: string) {
+    setLoadingCommentsFor((current) => ({ ...current, [postId]: true }));
+    try {
+      const list = await api.social.comments(postId);
+      setCommentsByPost((current) => ({ ...current, [postId]: list }));
+    } catch (caught) {
+      show(caught instanceof ApiError ? caught.message : 'Could not load comments.', 'danger');
+    } finally {
+      setLoadingCommentsFor((current) => ({ ...current, [postId]: false }));
+    }
+  }
+
+  async function toggleComments(postId: string) {
+    const nextOpen = !openCommentsFor[postId];
+    setOpenCommentsFor((current) => ({ ...current, [postId]: nextOpen }));
+    if (nextOpen && commentsByPost[postId] === undefined) {
+      await loadComments(postId);
+    }
+  }
+
+  async function openPhotoViewer(post: PostResponse, index: number) {
+    setPhotoViewer({ post, index });
+    if (commentsByPost[post.id] === undefined) {
+      await loadComments(post.id);
+    }
+  }
+
+  async function submitComment(event: React.FormEvent, postId: string) {
+    event.preventDefault();
+    const body = (commentDrafts[postId] ?? '').trim();
+    if (!body) return;
+
+    setPostingCommentFor((current) => ({ ...current, [postId]: true }));
+    try {
+      const created = await api.social.addComment(postId, { body, parentCommentId: null });
+      setCommentsByPost((current) => ({
+        ...current,
+        [postId]: [...(current[postId] ?? []), created],
+      }));
+      setCommentDrafts((current) => ({ ...current, [postId]: '' }));
+      setPosts((current) => current.map((one) =>
+        one.id === postId ? { ...one, commentCount: one.commentCount + 1 } : one));
+      setPhotoViewer((current) => (
+        current && current.post.id === postId
+          ? { ...current, post: { ...current.post, commentCount: current.post.commentCount + 1 } }
+          : current
+      ));
+    } catch (caught) {
+      show(caught instanceof ApiError ? caught.message : 'Could not post your comment.', 'danger');
+    } finally {
+      setPostingCommentFor((current) => ({ ...current, [postId]: false }));
+    }
+  }
+
+  async function deleteComment(postId: string, commentId: string) {
+    try {
+      await api.social.deleteComment(commentId);
+      setCommentsByPost((current) => ({
+        ...current,
+        [postId]: (current[postId] ?? []).filter((one) => one.id !== commentId),
+      }));
+      setPosts((current) => current.map((one) =>
+        one.id === postId ? { ...one, commentCount: Math.max(0, one.commentCount - 1) } : one));
+      setPhotoViewer((current) => (
+        current && current.post.id === postId
+          ? {
+              ...current,
+              post: {
+                ...current.post,
+                commentCount: Math.max(0, current.post.commentCount - 1),
+              },
+            }
+          : current
+      ));
+    } catch (caught) {
+      show(caught instanceof ApiError ? caught.message : 'Could not delete that comment.', 'danger');
+    }
+  }
+
+  function renderCommentsPanel(post: PostResponse) {
+    const comments = commentsByPost[post.id] ?? [];
+    const isLoadingComments = Boolean(loadingCommentsFor[post.id]);
+    const isSubmitting = Boolean(postingCommentFor[post.id]);
+    const commentDraft = commentDrafts[post.id] ?? '';
+
+    return (
+      <div className="post__comments">
+        {isLoadingComments ? (
+          <p className="subtle">Loading comments…</p>
+        ) : comments.length === 0 ? (
+          <p className="subtle">No comments yet. Be the first to share a kind word.</p>
+        ) : (
+          comments.map((comment) => (
+            <div className="post__comment" key={comment.id}>
+              <Avatar name={comment.authorName} src={comment.authorAvatarUrl} size="sm" />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="row row--between" style={{ gap: 'var(--space-2)' }}>
+                  <span className="subtle">
+                    <strong style={{ color: 'var(--text)' }}>{comment.authorName}</strong>{' '}
+                    @{comment.authorUsername} &middot; {formatRelative(comment.createdAt)}
+                  </span>
+                  {(comment.mine || post.mine) && (
+                    <Button
+                      type="button"
+                      variant="quiet"
+                      size="sm"
+                      onClick={() => void deleteComment(post.id, comment.id)}
+                    >
+                      Delete
+                    </Button>
+                  )}
+                </div>
+                <p className="post__comment-body">{comment.body}</p>
+              </div>
+            </div>
+          ))
+        )}
+
+        <form className="post__comment-form" onSubmit={(event) => void submitComment(event, post.id)}>
+          <label className="sr-only" htmlFor={`comment-input-${post.id}`}>
+            Write a comment
+          </label>
+          <input
+            id={`comment-input-${post.id}`}
+            className="input"
+            type="text"
+            value={commentDraft}
+            onChange={(event) =>
+              setCommentDrafts((current) => ({ ...current, [post.id]: event.target.value }))
+            }
+            placeholder="Write a supportive comment…"
+            maxLength={1000}
+          />
+          <Button type="submit" size="sm" loading={isSubmitting} disabled={!commentDraft.trim()}>
+            Comment
+          </Button>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div className="page page--narrow">
       <header className="page-header">
@@ -167,6 +349,24 @@ export function FeedPage() {
           People talking about how they are doing. Be kind - everyone here is
           working on something.
         </p>
+        <div className="row" style={{ gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
+          <Button
+            type="button"
+            variant={feedMode === 'community' ? 'primary' : 'secondary'}
+            size="sm"
+            onClick={() => setFeedMode('community')}
+          >
+            Community
+          </Button>
+          <Button
+            type="button"
+            variant={feedMode === 'following' ? 'primary' : 'secondary'}
+            size="sm"
+            onClick={() => setFeedMode('following')}
+          >
+            Following &amp; mine
+          </Button>
+        </div>
       </header>
 
       <section className="card" style={{ marginBottom: 'var(--space-5)' }}>
@@ -179,6 +379,29 @@ export function FeedPage() {
             onChange={(event) => setDraft(event.target.value)}
             placeholder="How is it going? What is on your mind?"
             maxLength={2000}
+          />
+
+          {attachedImage?.url && (
+            <div className="post-composer__preview">
+              <img className="post-composer__image" src={attachedImage.url} alt="Attached preview" />
+              <Button
+                type="button"
+                variant="quiet"
+                size="sm"
+                onClick={() => setAttachedImage(null)}
+              >
+                Remove photo
+              </Button>
+            </div>
+          )}
+
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/gif,image/webp"
+            onChange={(event) => void attachPhoto(event)}
+            aria-label="Attach an image to your post"
+            hidden
           />
 
           <div className="row row--between row--wrap">
@@ -195,9 +418,20 @@ export function FeedPage() {
                 <option value="PRIVATE">Only me</option>
               </select>
             </div>
-            <Button type="submit" loading={posting} disabled={!draft.trim()}>
-              Post
-            </Button>
+            <div className="row" style={{ gap: 'var(--space-2)' }}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                loading={uploadingImage}
+                onClick={() => imageInputRef.current?.click()}
+              >
+                {attachedImage ? 'Change photo' : 'Add photo'}
+              </Button>
+              <Button type="submit" loading={posting} disabled={!draft.trim() && !attachedImage}>
+                Post
+              </Button>
+            </div>
           </div>
         </form>
       </section>
@@ -235,7 +469,7 @@ export function FeedPage() {
               variants={index < MAX_STAGGERED_ITEMS ? staggerChild : undefined}
             >
               <header className="post__head">
-                <Avatar name={post.authorName} size="md" />
+                <Avatar name={post.authorName} src={post.authorAvatarUrl} size="md" />
                 <div className="stack stack--tight" style={{ flex: 1, minWidth: 0 }}>
                   <span className="row" style={{ gap: 'var(--space-2)', flexWrap: 'wrap' }}>
                     <strong className="post__author">{post.authorName}</strong>
@@ -254,7 +488,28 @@ export function FeedPage() {
                 </div>
               </header>
 
-              <p className="post__body">{post.caption}</p>
+              {post.caption && <p className="post__body">{post.caption}</p>}
+
+              {post.mediaUrls.length > 0 && (
+                <div className="post__media">
+                  {post.mediaUrls.map((url, mediaIndex) => (
+                    <button
+                      key={`${post.id}-media-${mediaIndex}`}
+                      type="button"
+                      className="post__media-button"
+                      onClick={() => void openPhotoViewer(post, mediaIndex)}
+                      aria-label={`Open photo from ${post.authorName} in full view`}
+                    >
+                      <img
+                        className="post__image"
+                        src={url}
+                        alt=""
+                        loading="lazy"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* The support nudge. Addressed to the reader in the second
                   person, so it never labels the author in front of others. */}
@@ -280,11 +535,16 @@ export function FeedPage() {
                   <span>{post.likeCount}</span>
                 </button>
 
-                <span className="post__action post__action--static">
+                <button
+                  type="button"
+                  className={`post__action ${openCommentsFor[post.id] ? 'post__action--active' : ''}`}
+                  onClick={() => void toggleComments(post.id)}
+                  aria-expanded={Boolean(openCommentsFor[post.id])}
+                  aria-label={`${openCommentsFor[post.id] ? 'Hide' : 'Open'} comments (${post.commentCount})`}
+                >
                   <span aria-hidden="true">💬</span>
                   <span>{post.commentCount}</span>
-                  <span className="sr-only">comments</span>
-                </span>
+                </button>
 
                 {!post.mine && (
                   <button
@@ -296,6 +556,8 @@ export function FeedPage() {
                   </button>
                 )}
               </footer>
+
+              {openCommentsFor[post.id] && renderCommentsPanel(post)}
             </motion.article>
           ))}
 
@@ -369,6 +631,55 @@ export function FeedPage() {
             The person who wrote this will not be told who reported it.
           </p>
         </div>
+      </Modal>
+
+      <Modal
+        open={photoViewer !== null}
+        onClose={() => setPhotoViewer(null)}
+        title={photoViewer ? `${photoViewer.post.authorName} (@${photoViewer.post.authorUsername})` : 'Photo'}
+        size="lg"
+      >
+        {photoViewer && (
+          <div className="stack">
+            <img
+              className="post__lightbox-image"
+              src={photoViewer.post.mediaUrls[photoViewer.index] ?? photoViewer.post.mediaUrls[0]}
+              alt=""
+            />
+
+            {photoViewer.post.mediaUrls.length > 1 && (
+              <div className="row row--between">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={photoViewer.index === 0}
+                  onClick={() => setPhotoViewer({ ...photoViewer, index: photoViewer.index - 1 })}
+                >
+                  Previous
+                </Button>
+                <span className="subtle">
+                  {photoViewer.index + 1} of {photoViewer.post.mediaUrls.length}
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={photoViewer.index >= photoViewer.post.mediaUrls.length - 1}
+                  onClick={() => setPhotoViewer({ ...photoViewer, index: photoViewer.index + 1 })}
+                >
+                  Next
+                </Button>
+              </div>
+            )}
+
+            {photoViewer.post.caption && (
+              <p className="post__body" style={{ marginBottom: 0 }}>{photoViewer.post.caption}</p>
+            )}
+
+            {renderCommentsPanel(photoViewer.post)}
+          </div>
+        )}
       </Modal>
     </div>
   );

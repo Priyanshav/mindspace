@@ -6,6 +6,7 @@ import com.mindspace.common.crypto.FieldEncryptionService;
 import com.mindspace.common.error.ConflictException;
 import com.mindspace.common.error.ForbiddenException;
 import com.mindspace.common.error.NotFoundException;
+import com.mindspace.media.MediaService;
 import com.mindspace.psychiatrists.dto.ApplicationReviewResponse;
 import com.mindspace.psychiatrists.dto.PractitionerApplicationRequest;
 import com.mindspace.psychiatrists.dto.UpdatePractitionerProfileRequest;
@@ -56,17 +57,20 @@ public class PsychiatristService {
     private final FieldEncryptionService fieldEncryptionService;
     private final AuditLogWriter auditLogWriter;
     private final PractitionerRoleUpdater practitionerRoleUpdater;
+    private final MediaService mediaService;
 
     public PsychiatristService(PsychiatristProfileRepository psychiatristProfileRepository,
                                UserRepository userRepository,
                                FieldEncryptionService fieldEncryptionService,
                                AuditLogWriter auditLogWriter,
-                               PractitionerRoleUpdater practitionerRoleUpdater) {
+                               PractitionerRoleUpdater practitionerRoleUpdater,
+                               MediaService mediaService) {
         this.psychiatristProfileRepository = psychiatristProfileRepository;
         this.userRepository = userRepository;
         this.fieldEncryptionService = fieldEncryptionService;
         this.auditLogWriter = auditLogWriter;
         this.practitionerRoleUpdater = practitionerRoleUpdater;
+        this.mediaService = mediaService;
     }
 
     // -----------------------------------------------------------------------
@@ -365,6 +369,7 @@ public class PsychiatristService {
                 user.getDisplayName(),
                 user.getUsername(),
                 user.getAvatarMediaId(),
+                mediaService.avatarUrlOrNull(user.getAvatarMediaId()),
                 profile.getBio(),
                 Arrays.asList(profile.getSpecialties()),
                 Arrays.asList(profile.getLanguages()),

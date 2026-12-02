@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../../lib/api';
 import api from '../../lib/endpoints';
+import { AvatarUpload } from '../../components/ui/AvatarUpload';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { SkeletonGroup, SkeletonText } from '../../components/ui/Skeleton';
@@ -178,6 +179,11 @@ export function PractitionerProfilePage() {
           </Badge>
         </div>
       )}
+
+      <section className="card">
+        <h2 className="card__title">Profile photo</h2>
+        <AvatarUpload onUpdated={load} />
+      </section>
 
       <section className="card">
         <h2 className="card__title">Taking new patients</h2>
