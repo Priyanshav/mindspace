@@ -43,10 +43,12 @@ COPY src ./src
 # passed its tests.
 RUN mvn -B clean package -DskipTests
 
-# The jar name comes from pom.xml (artifactId + version). Renaming it to a
-# fixed name here means the next stage and the entrypoint do not have to know
-# the version number, so a version bump does not need a Dockerfile edit.
-RUN cp target/mindspace-backend-*.jar /build/app.jar
+# The jar name comes from pom.xml (artifactId + version). Extract it with
+# Spring Boot's jarmode=tools so the runtime container loads unpacked jars
+# directly rather than scanning and decompressing a 110 MB nested uber-jar on
+# Render's 0.1-vCPU / 512 MB free tier.
+RUN cp target/mindspace-backend-*.jar /build/app.jar && \
+    java -Djarmode=tools -jar /build/app.jar extract --destination /build/extracted
 
 
 # -----------------------------------------------------------------------------
@@ -68,9 +70,9 @@ RUN addgroup -S mindspace && adduser -S mindspace -G mindspace
 
 WORKDIR /app
 
-# --chown so the copied file is owned by the user that will run it, rather
-# than being root-owned and merely readable.
-COPY --from=build --chown=mindspace:mindspace /build/app.jar /app/app.jar
+# --chown so the copied extracted application is owned by the user that will
+# run it, rather than being root-owned and merely readable.
+COPY --from=build --chown=mindspace:mindspace /build/extracted /app/app
 
 # The local-filesystem storage provider writes here when object storage is not
 # configured. Created and owned up front so the app does not need permission
@@ -100,32 +102,35 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
   CMD curl --fail --silent http://localhost:8080/actuator/health || exit 1
 
-# JVM flags, one line each with the reason:
+# JVM flags tuned strictly for a 512 MB cgroup container (Render free tier):
 #
-#   MaxRAMPercentage=75
-#     Without this the JVM sizes its heap from the HOST's memory, not the
-#     container's limit, then gets OOM-killed by the kernel when it grows into
-#     a limit it does not know about. 75% leaves room for thread stacks,
-#     metaspace and native buffers, which live outside the heap.
+#   -Xms32m -Xmx168m
+#     Hard-caps JVM heap at 168 MB so heap + native memory (Metaspace, code
+#     cache, thread stacks, direct buffers, musl/OS overhead) stays safely under
+#     512 MB (~360 MB peak observed) without tripping the Linux OOM killer.
 #
-#   ExitOnOutOfMemoryError
-#     The default on heap exhaustion is to throw and stagger on, half-broken,
-#     failing requests unpredictably. We would rather die and be restarted by
-#     the orchestrator, which is a state the platform already handles.
+#   -XX:MaxMetaspaceSize=112m -XX:ReservedCodeCacheSize=24m -XX:MaxDirectMemorySize=12m -Xss256k
+#     Bounds non-heap JVM memory pools (default CodeCache alone reserves 240 MB,
+#     default DirectMemory equals -Xmx, and default thread stacks are 1 MB each).
 #
-#   -Djava.security.egd=file:/dev/./urandom
-#     The JVM's default entropy source can block on a container with little
-#     entropy, which shows up as a startup that hangs for a minute with no
-#     error. urandom is appropriate here; the actual cryptographic keys come
-#     from configuration, not from this.
-#   -XX:+UseSerialGC & -XX:TieredStopAtLevel=1
-#     Render free instances run on fractional vCPU (0.1 CPU) and 512 MB RAM.
-#     Serial GC avoids multi-thread GC contention and C1-only compilation keeps
-#     Spring Boot + Flyway cold starts under gateway proxy timeouts.
+#   -XX:+UseSerialGC -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:TieredStopAtLevel=1
+#     Single-threaded GC avoids multi-thread contention on 0.1 vCPU, shrinks
+#     unused heap pages aggressively back to the OS, and C1-only compilation
+#     speeds up cold-start boots while minimizing JIT memory.
+#
+#   ExitOnOutOfMemoryError & -Djava.security.egd=file:/dev/./urandom
+#     Fail loudly if heap is exhausted and avoid blocking on container entropy.
 ENTRYPOINT ["java", \
-  "-XX:MaxRAMPercentage=65", \
+  "-Xms32m", \
+  "-Xmx168m", \
+  "-XX:MaxMetaspaceSize=112m", \
+  "-XX:ReservedCodeCacheSize=24m", \
+  "-XX:MaxDirectMemorySize=12m", \
+  "-Xss256k", \
   "-XX:+UseSerialGC", \
+  "-XX:MinHeapFreeRatio=10", \
+  "-XX:MaxHeapFreeRatio=20", \
   "-XX:TieredStopAtLevel=1", \
   "-XX:+ExitOnOutOfMemoryError", \
   "-Djava.security.egd=file:/dev/./urandom", \
-  "-jar", "/app/app.jar"]
+  "-jar", "/app/app/app.jar"]

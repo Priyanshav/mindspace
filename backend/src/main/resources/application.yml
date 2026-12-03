@@ -32,6 +32,9 @@ spring:
         jdbc:
           time_zone: UTC
           batch_size: 25
+        query:
+          plan_cache_max_size: 16
+          plan_parameter_metadata_max_size: 16
 
   flyway:
     enabled: true
@@ -45,6 +48,8 @@ spring:
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
       timeout: 3000
+      repositories:
+        enabled: false
 
   servlet:
     multipart:

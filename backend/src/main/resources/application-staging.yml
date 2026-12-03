@@ -22,6 +22,10 @@
 # WHICH MEANS: a staging deployment is as exposed as its data is real. Do not
 # point it at production's database, and do not let real users sign up on it.
 spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
   flyway:
     # Demo accounts, as in dev. This is the only meaningful difference from
     # production, and it is the reason staging is useful: you can sign in as
@@ -29,6 +33,12 @@ spring:
     locations: classpath:db/migration,classpath:db/demo
   jpa:
     show-sql: false
+
+server:
+  tomcat:
+    threads:
+      max: 24
+      min-spare: 2
 
 mindspace:
   frontend-base-url: ${FRONTEND_BASE_URL}

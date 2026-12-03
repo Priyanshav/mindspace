@@ -114,10 +114,20 @@ export const api = {
   /* ---- Authentication -------------------------------------------------- */
   auth: {
     signup: (body: SignupRequest) =>
-      request<TokenResponse>('/api/auth/signup', { method: 'POST', body, anonymous: true }),
+      request<TokenResponse>('/api/auth/signup', {
+        method: 'POST',
+        body,
+        anonymous: true,
+        timeoutMs: 25_000,
+      }),
 
     login: (body: LoginRequest) =>
-      request<TokenResponse>('/api/auth/login', { method: 'POST', body, anonymous: true }),
+      request<TokenResponse>('/api/auth/login', {
+        method: 'POST',
+        body,
+        anonymous: true,
+        timeoutMs: 25_000,
+      }),
 
     /** Ends this one session. The refresh token is what identifies it. */
     logout: (refreshToken: string) => {

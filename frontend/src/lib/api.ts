@@ -232,6 +232,8 @@ interface RequestOptions {
   /** Used for file uploads, where the browser must set the content type. */
   formData?: FormData;
   signal?: AbortSignal;
+  /** Optional per-attempt timeout in milliseconds. */
+  timeoutMs?: number;
 }
 
 async function readError(response: Response): Promise<ApiError> {
@@ -288,9 +290,29 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     const init: RequestInit = { method: options.method ?? 'GET', headers };
     if (options.body !== undefined) init.body = JSON.stringify(options.body);
     if (options.formData) init.body = options.formData;
-    if (options.signal) init.signal = options.signal;
 
-    return fetch(path, init);
+    if (!options.timeoutMs) {
+      if (options.signal) init.signal = options.signal;
+      return fetch(path, init);
+    }
+
+    const controller = new AbortController();
+    const onExternalAbort = () => controller.abort(options.signal?.reason);
+    if (options.signal) {
+      if (options.signal.aborted) {
+        controller.abort(options.signal.reason);
+      } else {
+        options.signal.addEventListener('abort', onExternalAbort, { once: true });
+      }
+    }
+    const timer = window.setTimeout(() => controller.abort(), options.timeoutMs);
+    init.signal = controller.signal;
+    try {
+      return await fetch(path, init);
+    } finally {
+      window.clearTimeout(timer);
+      options.signal?.removeEventListener('abort', onExternalAbort);
+    }
   };
 
   let response = await send();
