@@ -328,6 +328,116 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
    here instead of a search across the app.
    ========================================================================== */
 
+export type BackendWarmupStatus = 'idle' | 'checking' | 'waking' | 'ready';
+
+let warmupStatus: BackendWarmupStatus = 'idle';
+let warmupInFlight: Promise<boolean> | null = null;
+const warmupListeners = new Set<(status: BackendWarmupStatus) => void>();
+
+function setWarmupStatus(next: BackendWarmupStatus): void {
+  if (warmupStatus === next) {
+    return;
+  }
+  warmupStatus = next;
+  for (const listener of warmupListeners) {
+    listener(next);
+  }
+}
+
+export function getBackendWarmupStatus(): BackendWarmupStatus {
+  return warmupStatus;
+}
+
+export function subscribeBackendWarmupStatus(
+  listener: (status: BackendWarmupStatus) => void,
+): () => void {
+  warmupListeners.add(listener);
+  listener(warmupStatus);
+  return () => {
+    warmupListeners.delete(listener);
+  };
+}
+
+/**
+ * Probes a tiny public API endpoint with a short timeout so a Render free-tier
+ * instance sleeping behind the static CDN begins booting as soon as the user
+ * visits the landing, sign-in, or sign-up screen.
+ */
+async function probePlansOnce(timeoutMs: number): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch('/api/plans', {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    return response.ok;
+  } catch {
+    return false;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+/**
+ * Starts (or awaits) background backend wake-up without throwing.
+ * Free-tier Render containers spin down after 15 minutes idle and can take
+ * 45-120s to finish booting Spring Boot and Flyway.
+ */
+export function warmBackend(maxWaitMs = 150_000, force = false): Promise<boolean> {
+  if (!force && warmupStatus === 'ready') {
+    return Promise.resolve(true);
+  }
+  if (warmupInFlight) {
+    return warmupInFlight;
+  }
+
+  warmupInFlight = (async () => {
+    setWarmupStatus('checking');
+    const startedAt = Date.now();
+    // Show the gentle "waking" hint only if the first probe does not succeed quickly.
+    const hintTimer = window.setTimeout(() => {
+      if (warmupStatus === 'checking') {
+        setWarmupStatus('waking');
+      }
+    }, 2500);
+
+    try {
+      while (Date.now() - startedAt < maxWaitMs) {
+        const ok = await probePlansOnce(15_000);
+        if (ok) {
+          setWarmupStatus('ready');
+          return true;
+        }
+        setWarmupStatus('waking');
+        await new Promise((resolve) => window.setTimeout(resolve, 4000));
+      }
+      setWarmupStatus('idle');
+      return false;
+    } finally {
+      window.clearTimeout(hintTimer);
+      warmupInFlight = null;
+    }
+  })();
+
+  return warmupInFlight;
+}
+
+/**
+ * True when an error likely came from a sleeping/booting gateway proxy
+ * (network timeout, aborted socket, or 502/503/504/524) rather than invalid input.
+ */
+export function isTransientColdStartError(caught: unknown): boolean {
+  if (caught instanceof ApiError) {
+    return caught.status === 502
+      || caught.status === 503
+      || caught.status === 504
+      || caught.status === 524;
+  }
+  return caught instanceof TypeError || (caught instanceof DOMException && caught.name === 'AbortError');
+}
+
 export const http = { request };
 
 export default request;

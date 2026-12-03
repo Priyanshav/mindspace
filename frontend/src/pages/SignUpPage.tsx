@@ -15,6 +15,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '../lib/api';
+import { submitWithWakeup, useBackendWarmup } from '../lib/warmup';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
 import './AuthPages.css';
@@ -33,16 +34,19 @@ export function SignUpPage() {
   const [consentedToHealthData, setConsentedToHealthData] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const warmupStatus = useBackendWarmup();
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setSubmitting(true);
+    setStatusMessage(null);
     setError(null);
     setFieldErrors({});
     try {
-      await signUp({
+      const payload = {
         email,
         username,
         displayName,
@@ -55,7 +59,12 @@ export function SignUpPage() {
         applyAsPsychiatrist,
         acceptedTerms,
         consentedToHealthDataProcessing: consentedToHealthData,
-      });
+      };
+      await submitWithWakeup(
+        () => signUp(payload),
+        setStatusMessage,
+        'creating your account',
+      );
       navigate('/app', { replace: true });
     } catch (caught) {
       if (caught instanceof ApiError) {
@@ -65,6 +74,7 @@ export function SignUpPage() {
         setError('We could not create your account. Please try again.');
       }
     } finally {
+      setStatusMessage(null);
       setSubmitting(false);
     }
   }
@@ -85,6 +95,12 @@ export function SignUpPage() {
         <p className="muted auth__lede">
           Free, and you can delete everything at any time.
         </p>
+
+        {(statusMessage || warmupStatus === 'waking') && (
+          <p className="auth__status" role="status" aria-live="polite">
+            {statusMessage ?? 'Starting up the server after inactivity — this first load can take up to a minute...'}
+          </p>
+        )}
 
         <form onSubmit={handleSubmit} className="stack">
           <div className="field">

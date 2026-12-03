@@ -14,9 +14,11 @@
  * split out first, because most users never open them. There is a note about
  * this in README.md rather than a premature optimisation here.
  */
+import { useEffect } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { ProtectedRoute } from './components/routing/ProtectedRoute';
+import { warmBackend } from './lib/api';
 import { PERMISSIONS } from './lib/permissions';
 
 /* Public */
@@ -58,6 +60,10 @@ import { ContentReviewPage } from './pages/staff/ContentReviewPage';
 import { ApplicationsPage } from './pages/staff/ApplicationsPage';
 
 export function App() {
+  useEffect(() => {
+    void warmBackend();
+  }, []);
+
   return (
     <Routes>
       {/* ---- Public. Reachable signed out. ---- */}

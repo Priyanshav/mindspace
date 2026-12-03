@@ -118,8 +118,14 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
 #     entropy, which shows up as a startup that hangs for a minute with no
 #     error. urandom is appropriate here; the actual cryptographic keys come
 #     from configuration, not from this.
+#   -XX:+UseSerialGC & -XX:TieredStopAtLevel=1
+#     Render free instances run on fractional vCPU (0.1 CPU) and 512 MB RAM.
+#     Serial GC avoids multi-thread GC contention and C1-only compilation keeps
+#     Spring Boot + Flyway cold starts under gateway proxy timeouts.
 ENTRYPOINT ["java", \
   "-XX:MaxRAMPercentage=65", \
+  "-XX:+UseSerialGC", \
+  "-XX:TieredStopAtLevel=1", \
   "-XX:+ExitOnOutOfMemoryError", \
   "-Djava.security.egd=file:/dev/./urandom", \
   "-jar", "/app/app.jar"]

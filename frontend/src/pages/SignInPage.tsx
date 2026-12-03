@@ -11,6 +11,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../lib/api';
+import { submitWithWakeup, useBackendWarmup } from '../lib/warmup';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
 import './AuthPages.css';
@@ -29,14 +30,21 @@ export function SignInPage() {
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const warmupStatus = useBackendWarmup();
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setSubmitting(true);
     setError(null);
+    setStatusMessage(null);
     try {
-      await signIn({ email, password, rememberMe });
+      await submitWithWakeup(
+        () => signIn({ email, password, rememberMe }),
+        setStatusMessage,
+        'signing you in',
+      );
       // Back to wherever they were headed before being asked to sign in.
       const state = location.state as LocationState | null;
       navigate(state?.from ?? '/app', { replace: true });
@@ -45,6 +53,7 @@ export function SignInPage() {
         ? caught.message
         : 'We could not sign you in. Please check your connection and try again.');
     } finally {
+      setStatusMessage(null);
       setSubmitting(false);
     }
   }
@@ -62,6 +71,12 @@ export function SignInPage() {
           <ThemeSwitcher />
         </div>
         <h1 className="auth__title">Welcome back</h1>
+
+        {(statusMessage || warmupStatus === 'waking') && (
+          <p className="auth__status" role="status" aria-live="polite">
+            {statusMessage ?? 'Starting up the server after inactivity — this first load can take up to a minute...'}
+          </p>
+        )}
 
         <form onSubmit={handleSubmit} className="stack">
           <div className="field">
