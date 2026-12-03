@@ -1,0 +1,59 @@
+# =============================================================================
+# Auto-deploy MindSpace to the always-on Azure VM when app/infra changes land
+# on main (or when triggered manually via workflow_dispatch).
+# =============================================================================
+
+name: Deploy to Azure VM
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'deploy/azure/**'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Pull & rebuild on Azure VM
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Deploy via SSH and verify HTTPS
+        env:
+          VM_HOST: ${{ secrets.AZURE_VM_HOST }}
+          VM_USER: ${{ secrets.AZURE_VM_USER }}
+          VM_KEY: ${{ secrets.AZURE_VM_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${VM_HOST}" ] || [ -z "${VM_USER}" ] || [ -z "${VM_KEY}" ]; then
+            echo "Missing AZURE_VM_HOST, AZURE_VM_USER, or AZURE_VM_SSH_KEY repository secret."
+            exit 1
+          fi
+
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "${VM_KEY}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 \
+            "${VM_USER}@${VM_HOST}" "bash ~/mindspace/deploy/azure/setup.sh"
+
+          echo "Waiting for HTTPS healthcheck..."
+          for i in $(seq 1 24); do
+            if curl -fsS "https://${VM_HOST}.sslip.io/api/plans" >/dev/null; then
+              echo "Azure deployment healthy: https://${VM_HOST}.sslip.io"
+              exit 0
+            fi
+            sleep 5
+          done
+
+          echo "Timed out waiting for https://${VM_HOST}.sslip.io/api/plans"
+          exit 1

@@ -60,6 +60,7 @@ fi
 
 echo "=== 4. Building and starting MindSpace stack ==="
 sudo docker compose --env-file "$ENV_FILE" -f deploy/azure/docker-compose.azure.yml up -d --build
+sudo docker image prune -f >/dev/null || true
 
 echo ""
 echo "MindSpace is starting at: https://$APP_DOMAIN"
