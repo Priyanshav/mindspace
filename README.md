@@ -4,7 +4,7 @@ A full-stack mental health platform combining daily mood tracking, a moderated s
 
 Built with **Java 21 / Spring Boot 3.4** on the backend, **React 18 / TypeScript / Vite** on the frontend, **PostgreSQL 16** with Flyway migrations for persistence, and **Redis / Valkey** for rate limiting and caching.
 
-**Status: live portfolio/academic deployment + complete local stack.** Everything documented below runs locally and on Render (`$0` free tier). See [Not built yet](#not-built-yet) and [LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) for what remains before opening signups to real patients.
+**Status: live 24/7 always-on Azure deployment + secondary Render free-tier showcase + complete local stack.** Everything documented below runs always-on in Docker with automatic HTTPS on Azure (`Standard_B1ms`), on Render (`$0` free tier), and locally. See [Not built yet](#not-built-yet) and [LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) for what remains before opening signups to real patients.
 
 ---
 
@@ -12,13 +12,12 @@ Built with **Java 21 / Spring Boot 3.4** on the backend, **React 18 / TypeScript
 
 | Resource | URL | Notes |
 | --- | --- | --- |
-| **Live Web App** | https://mindspace-web-qz4e.onrender.com | Static React SPA on Render CDN with `/api/*` rewrite & strict CSP |
-| **Backend API** | https://mindspace-api-h1y8.onrender.com | Spring Boot 3.4 Docker service (Oregon, `staging` showcase profile) |
-| **Swagger / OpenAPI** | https://mindspace-api-h1y8.onrender.com/swagger-ui/index.html | Interactive API docs (enabled in `dev`/`staging`, disabled in `prod`) |
-| **Health Check** | https://mindspace-api-h1y8.onrender.com/actuator/health | Reports live Postgres & Key-Value status |
-| **GitHub Repository** | https://github.com/Priyanshav/mindspace | Blueprint-synced from `main` via [render.yaml](render.yaml) |
+| **Live Web App (Primary — Always-On)** | https://172.128.34.197.sslip.io | Azure VM (`Standard_B1ms`), Caddy auto-HTTPS + Nginx + Spring Boot + Postgres + Redis — **24/7, zero cold start** |
+| **Live Web App (Secondary — Render)** | https://mindspace-web-qz4e.onrender.com | Static React SPA on Render CDN with `/api/*` rewrite & strict CSP |
+| **Render Backend API & Swagger** | https://mindspace-api-h1y8.onrender.com/swagger-ui/index.html | Spring Boot 3.4 Docker service (`staging` profile); [health check](https://mindspace-api-h1y8.onrender.com/actuator/health) |
+| **GitHub Repository** | https://github.com/Priyanshav/mindspace | Blueprint-synced from `main` via [render.yaml](render.yaml) & [deploy/azure](deploy/azure/docker-compose.azure.yml) |
 
-> **Cold-start note:** The live Render services run on Render's free tier (`plan: free`) and spin down after 15 minutes of inactivity. The first request after idle takes ~30–50 seconds while the container wakes up.
+> **Hosting note:** The primary deployment at **https://172.128.34.197.sslip.io** runs 24/7 with instant response. The secondary Render free-tier services (`plan: free`) spin down after 15 minutes of inactivity and auto-wake on first visit (~2–3 minutes).
 
 ### Demo Accounts (Live Showcase & Local Dev)
 
@@ -170,6 +169,7 @@ mindspace/
 │   ├── check-*.py              CI static checks (contracts, nullability, CSS vars, contrast, env, links)
 │   ├── parse-java-dtos.py      validates DTO schemas against OpenAPI
 │   └── emit-types.py           generates frontend/src/lib/types.ts from Java records
+├── deploy/azure/           Always-on Ubuntu VM compose stack + Caddy auto-HTTPS setup
 ├── docker-compose.yml      local Docker Compose stack
 ├── render.yaml             Render Blueprint ($0 free-tier web + API + Postgres + Key-Value)
 └── docs/
@@ -191,7 +191,7 @@ Five roles (`USER`, `PSYCHIATRIST_PENDING`, `PSYCHIATRIST_VERIFIED`, `MODERATOR`
 ### Media Storage Across Environments
 Behind `MediaStorageProvider`:
 - **Production (`prod` with S3/R2):** `S3CompatibleStorageProvider` generates pre-signed object store URLs (`MediaStorageConfiguration` enforces bucket config on boot in `prod`).
-- **Free Render Showcase (`staging` without S3):** `DatabaseStorageProvider` persists uploads and seeded artwork in PostgreSQL (`media_blobs`, `V25`) and serves HMAC-SHA256 signed links via `/api/media/local/...`, surviving ephemeral container sleep/wake cycles at zero storage cost.
+- **Always-On VM (`staging` with Caddy HTTPS)** & **Free Render Showcase (`staging` without S3):** `DatabaseStorageProvider` persists uploads and seeded artwork in PostgreSQL (`media_blobs`, `V25`) and serves HMAC-SHA256 signed links via `/api/media/local/...`, keeping deployments simple with zero external object-store cost.
 - **Local Dev (`dev` without S3):** `LocalFilesystemStorageProvider` stores files under `./local-uploads` with identical expiring HMAC links.
 
 ### Crisis Handling
