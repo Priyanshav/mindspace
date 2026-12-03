@@ -118,7 +118,7 @@ export const api = {
         method: 'POST',
         body,
         anonymous: true,
-        timeoutMs: 25_000,
+        timeoutMs: 35_000,
       }),
 
     login: (body: LoginRequest) =>
@@ -126,7 +126,7 @@ export const api = {
         method: 'POST',
         body,
         anonymous: true,
-        timeoutMs: 25_000,
+        timeoutMs: 35_000,
       }),
 
     /** Ends this one session. The refresh token is what identifies it. */

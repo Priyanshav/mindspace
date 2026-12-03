@@ -29,26 +29,30 @@ export function useBackendWarmup(): BackendWarmupStatus {
 
 /**
  * Runs an auth submission (`signIn` / `signUp`), waiting for the backend to
- * finish waking up and retrying once if the first attempt hits a proxy timeout.
+ * finish waking up and retrying automatically if attempts hit a proxy timeout
+ * or 502/503/504/524 while the Render Free instance boots.
  */
 export async function submitWithWakeup(
   action: () => Promise<void>,
   onWakingNotice: (message: string) => void,
   wakingActionLabel: string,
 ): Promise<void> {
-  try {
-    await action();
-  } catch (caught) {
-    if (!isTransientColdStartError(caught)) {
-      throw caught;
+  const maxRetries = 2;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      await action();
+      return;
+    } catch (caught) {
+      if (!isTransientColdStartError(caught) || attempt === maxRetries) {
+        throw caught;
+      }
+      onWakingNotice(
+        `Waking up the server after inactivity — ${wakingActionLabel} automatically once ready...`,
+      );
+      const awake = await warmBackend(240_000, true);
+      if (!awake) {
+        throw caught;
+      }
     }
-    onWakingNotice(
-      `Waking up the server after inactivity — ${wakingActionLabel} automatically once ready...`,
-    );
-    const awake = await warmBackend(150_000, true);
-    if (!awake) {
-      throw caught;
-    }
-    await action();
   }
 }

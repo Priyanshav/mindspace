@@ -98,7 +98,7 @@ export function SignUpPage() {
 
         {(statusMessage || warmupStatus === 'waking') && (
           <p className="auth__status" role="status" aria-live="polite">
-            {statusMessage ?? 'Starting up the server after inactivity — this first load can take up to a minute...'}
+            {statusMessage ?? 'Starting up the server after inactivity — this first load can take 2–3 minutes...'}
           </p>
         )}
 

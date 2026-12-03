@@ -354,6 +354,7 @@ export type BackendWarmupStatus = 'idle' | 'checking' | 'waking' | 'ready';
 
 let warmupStatus: BackendWarmupStatus = 'idle';
 let warmupInFlight: Promise<boolean> | null = null;
+let warmupDeadline = 0;
 const warmupListeners = new Set<(status: BackendWarmupStatus) => void>();
 
 function setWarmupStatus(next: BackendWarmupStatus): void {
@@ -405,19 +406,19 @@ async function probePlansOnce(timeoutMs: number): Promise<boolean> {
 /**
  * Starts (or awaits) background backend wake-up without throwing.
  * Free-tier Render containers spin down after 15 minutes idle and can take
- * 45-120s to finish booting Spring Boot and Flyway.
+ * ~150-180s to finish booting Spring Boot and Flyway on 0.1 vCPU.
  */
-export function warmBackend(maxWaitMs = 150_000, force = false): Promise<boolean> {
+export function warmBackend(maxWaitMs = 240_000, force = false): Promise<boolean> {
   if (!force && warmupStatus === 'ready') {
     return Promise.resolve(true);
   }
+  warmupDeadline = Math.max(warmupDeadline, Date.now() + maxWaitMs);
   if (warmupInFlight) {
     return warmupInFlight;
   }
 
   warmupInFlight = (async () => {
     setWarmupStatus('checking');
-    const startedAt = Date.now();
     // Show the gentle "waking" hint only if the first probe does not succeed quickly.
     const hintTimer = window.setTimeout(() => {
       if (warmupStatus === 'checking') {
@@ -426,20 +427,21 @@ export function warmBackend(maxWaitMs = 150_000, force = false): Promise<boolean
     }, 2500);
 
     try {
-      while (Date.now() - startedAt < maxWaitMs) {
+      while (Date.now() < warmupDeadline) {
         const ok = await probePlansOnce(15_000);
         if (ok) {
           setWarmupStatus('ready');
           return true;
         }
         setWarmupStatus('waking');
-        await new Promise((resolve) => window.setTimeout(resolve, 4000));
+        await new Promise((resolve) => window.setTimeout(resolve, 3000));
       }
       setWarmupStatus('idle');
       return false;
     } finally {
       window.clearTimeout(hintTimer);
       warmupInFlight = null;
+      warmupDeadline = 0;
     }
   })();
 
