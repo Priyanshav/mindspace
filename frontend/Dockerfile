@@ -74,7 +74,7 @@ COPY --from=build /build/dist /usr/share/nginx/html
 EXPOSE 80
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget --quiet --tries=1 --spider http://localhost/ || exit 1
+  CMD wget --quiet --tries=1 --spider http://127.0.0.1/ || exit 1
 
 # "daemon off" keeps nginx in the foreground. A container whose main process
 # daemonises exits immediately, because Docker thinks the work is done.
